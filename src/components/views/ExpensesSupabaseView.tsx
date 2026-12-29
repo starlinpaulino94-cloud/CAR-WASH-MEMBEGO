@@ -16,6 +16,7 @@ import {
 } from '../common/DataViewShell';
 import { ExportButton } from '../common/ExportButton';
 import { expensesExport } from '../../lib/exportSpecs';
+import { formatoFecha } from '../../lib/rangosFecha';
 
 const PAGE_SIZE = 25;
 
@@ -151,7 +152,7 @@ export const ExpensesSupabaseView: React.FC = () => {
                     ) : q.rows.map(e => (
                       <TableRow key={e.id} className="hover:bg-surface-2/40">
                         <TableCell className="p-3 text-muted whitespace-nowrap">
-                          {new Date(e.expense_date).toLocaleDateString('es-DO')}
+                          {formatoFecha(e.expense_date)}
                         </TableCell>
                         <TableCell className="p-3">
                           <div className="font-bold text-strong">{e.description}</div>

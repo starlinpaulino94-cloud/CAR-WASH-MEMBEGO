@@ -25,7 +25,7 @@
  */
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const URL = 'http://127.0.0.1:4174/';
 const results = [];
@@ -73,6 +73,13 @@ sql(`
   values ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222',
           '55555555-5555-5555-5555-555555555555','ajuste', 1, 10, 11, 'Ajuste de marzo E2E',
           '66666666-6666-6666-6666-666666666666', timestamptz '2026-03-10 12:00:00-04');
+  -- Un gasto con fecha del día 1. La fecha de un gasto es un día de calendario,
+  -- sin hora: en hora dominicana se enseñaba como el día anterior.
+  insert into public.expenses
+    (company_id, branch_id, category, description, amount_cents, payment_method, expense_date, created_by)
+  values ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222',
+          'quimicos_insumos', 'Gasto Del Día Uno E2E', 150000, 'transferencia', date '2026-12-01',
+          '66666666-6666-6666-6666-666666666666');
 `);
 
 const CHROMIUM = process.env.E2E_CHROMIUM ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
@@ -309,6 +316,25 @@ const lista21 = await page.locator('main').innerText();
 check('Facturas: el 21 de abril no aparece ni en el listado ni en las tarjetas',
   !lista21.includes('Cliente De Noche') && /0 comprobantes/.test(lista21),
   (lista21.match(/\d+ comprobantes/) ?? ['sin tarjeta'])[0]);
+
+// =========================================================================
+console.log('\n[7] Gastos: una fecha sin hora no se corre al día anterior');
+// =========================================================================
+await go(/^Caja/, /^Gastos/);
+await page.getByText('Gasto Del Día Uno E2E').first().waitFor({ timeout: 10000 });
+const filaGasto = await page.locator('tr', { hasText: 'Gasto Del Día Uno E2E' }).first().innerText();
+check('Gastos: el gasto del 1 de diciembre se ve como día 1',
+  /\b0?1\/12\/2026\b/.test(filaGasto), filaGasto.replace(/\s+/g, ' ').slice(0, 80));
+check('Gastos: y no como 30 de noviembre',
+  !/30\/11\/2026/.test(filaGasto));
+
+const descarga = page.waitForEvent('download', { timeout: 15000 });
+await page.getByRole('button', { name: /^Exportar/ }).click();
+const csv = readFileSync(await (await descarga).path(), 'utf8');
+const lineaCsv = csv.split(/\r?\n/).find(l => l.includes('Gasto Del Día Uno E2E')) ?? '';
+check('Gastos: el CSV trae ese gasto', lineaCsv !== '', lineaCsv.slice(0, 80) || 'no está');
+check('Gastos: y lo exporta con fecha del día 1',
+  /(^|[;,"])0?1\/12\/2026/.test(lineaCsv) && !/30\/11\/2026/.test(lineaCsv), lineaCsv.slice(0, 80));
 
 await browser.close();
 

@@ -21,6 +21,7 @@ import { NivelesMembego } from '../settings/NivelesMembego';
 import { DiagnosticoMembego } from '../common/DiagnosticoMembego';
 import { CoberturaPorPlan } from '../settings/CoberturaPorPlan';
 import { ServiciosIncluibles } from '../settings/ServiciosIncluibles';
+import { formatoFecha } from '../../lib/rangosFecha';
 
 /**
  * Configuración de la empresa.
@@ -639,7 +640,7 @@ export const SettingsSupabaseView: React.FC<{ seccion?: 'empresa' | 'impresion' 
                       className="flex items-center justify-between gap-2 p-2 bg-canvas rounded-lg border border-line text-xs">
                       <span className="block font-bold text-strong truncate">{m.plan_nombre}</span>
                       <span className="text-muted whitespace-nowrap">
-                        {m.vigente_hasta ? `Hasta ${new Date(m.vigente_hasta).toLocaleDateString('es-DO')}` : 'Sin vencimiento'}
+                        {m.vigente_hasta ? `Hasta ${formatoFecha(m.vigente_hasta)}` : 'Sin vencimiento'}
                       </span>
                     </div>
                   ))}

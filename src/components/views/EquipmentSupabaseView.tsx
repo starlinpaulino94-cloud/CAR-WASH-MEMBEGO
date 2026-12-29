@@ -15,7 +15,7 @@ import {
 } from '../common/DataViewShell';
 import { FormModal, Field, textInputClass } from '../common/FormModal';
 import { CampoFecha } from '../common/CampoFecha';
-import { ymdLocal } from '../../lib/rangosFecha';
+import { ymdLocal, formatoFecha } from '../../lib/rangosFecha';
 
 const PAGE_SIZE = 25;
 
@@ -215,7 +215,7 @@ export const EquipmentSupabaseView: React.FC = () => {
                         {e.next_service_at ? (
                           <span className={due ? 'text-warning font-bold' : 'text-muted'}>
                             {due && <AlertTriangle className="w-3.5 h-3.5 inline mr-1" />}
-                            {new Date(e.next_service_at + 'T00:00:00').toLocaleDateString('es-DO')}
+                            {formatoFecha(e.next_service_at)}
                           </span>
                         ) : <span className="text-faint">—</span>}
                       </TableCell>

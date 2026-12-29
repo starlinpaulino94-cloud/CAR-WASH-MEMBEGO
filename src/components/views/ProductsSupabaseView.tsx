@@ -26,6 +26,7 @@ import { RejillaKpi, Kpi } from '../common/RejillaKpi';
 import { PanelDetalle } from '../common/PanelDetalle';
 import { TablaDatos } from '../common/TablaDatos';
 import { etiquetaMovimiento } from '../../lib/etiquetas';
+import { formatoFecha } from '../../lib/rangosFecha';
 
 const PAGE_SIZE = 25;
 
@@ -662,7 +663,7 @@ export const ProductsSupabaseView: React.FC = () => {
                   <h3 className="text-sm font-bold text-strong">Últimas compras</h3>
                   <TablaDatos
                     columnas={[
-                      { id: 'f', label: 'Fecha', render: c => new Date(c.purchase_date).toLocaleDateString('es-DO') },
+                      { id: 'f', label: 'Fecha', render: c => formatoFecha(c.purchase_date) },
                       { id: 'prov', label: 'Proveedor', render: c => c.supplier_name ?? '—' },
                       { id: 'ref', label: 'Ref.', ocultarEnMovil: true, render: c => c.invoice_ref ?? '—' },
                       { id: 'q', label: 'Cant.', numerica: true, render: c => c.quantity },
