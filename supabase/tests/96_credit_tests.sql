@@ -140,7 +140,7 @@ select test.check('la venta fiada abre una cuenta por cobrar por el importe fiad
      from public.receivables where invoice_id = test.var('cr_inv1')::uuid));
 
 select test.check('el vencimiento respeta el plazo pactado (15 días)',
-  (select due_on = current_date + 15
+  (select due_on = test.hoy() + 15
      from public.receivables where invoice_id = test.var('cr_inv1')::uuid));
 
 select test.check('lo fiado NO entra a la caja',
@@ -311,7 +311,7 @@ set role authenticated;
 -- Se envejece la cuenta de la venta mixta (única pendiente) 40 días.
 set role postgres;
 update public.receivables
-   set due_on = current_date - 40, issued_on = current_date - 55
+   set due_on = test.hoy() - 40, issued_on = test.hoy() - 55
  where invoice_id = test.var('cr_inv2')::uuid;
 select set_config('request.jwt.claim.sub', test.var('u_cashier_a'), false);
 set role authenticated;

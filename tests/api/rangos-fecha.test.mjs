@@ -151,3 +151,58 @@ test('un año a medias cuenta como «todavía no eligió»: hoy, nunca toda la h
   assert.deepEqual(rangoDeFechas({ preset: 'anio', anio: 26 }, HOY),
     { desde: '2026-01-01', hasta: '2026-12-31' })
 })
+
+// ── El rango de días convertido en instantes, en la zona del negocio ──
+// El listado de Facturas filtra una columna de fecha y hora. Mandarle la fecha
+// sin zona dejaba que el servidor (UTC) pusiera la medianoche: la venta de las
+// 9 p. m. salía en el listado del día siguiente.
+const { limitesDelRango } = await import('../../src/lib/rangosFecha.ts')
+
+test('un día en Santo Domingo va de las 04:00 UTC a las 03:59:59.999 UTC del siguiente', () => {
+  assert.deepEqual(limitesDelRango({ desde: '2026-12-28', hasta: '2026-12-28' }, 'America/Santo_Domingo'),
+    { desdeIso: '2026-12-28T04:00:00.000Z', hastaIso: '2026-12-29T03:59:59.999Z' })
+})
+
+test('la venta de las 9 p. m. del 28 cae dentro del 28 y fuera del 29', () => {
+  const venta = new Date('2026-12-28T21:00:00-04:00').toISOString()
+  const d28 = limitesDelRango({ desde: '2026-12-28', hasta: '2026-12-28' }, 'America/Santo_Domingo')
+  const d29 = limitesDelRango({ desde: '2026-12-29', hasta: '2026-12-29' }, 'America/Santo_Domingo')
+  assert.ok(venta >= d28.desdeIso && venta <= d28.hastaIso)
+  assert.ok(venta < d29.desdeIso)
+})
+
+test('un rango que cruza el fin de mes y de año', () => {
+  assert.deepEqual(limitesDelRango({ desde: '2026-12-16', hasta: '2026-12-31' }, 'America/Santo_Domingo'),
+    { desdeIso: '2026-12-16T04:00:00.000Z', hastaIso: '2027-01-01T03:59:59.999Z' })
+})
+
+test('sin zona se asume la dominicana, no la del navegador ni UTC', () => {
+  for (const zona of [null, undefined, '', '  ']) {
+    assert.equal(limitesDelRango({ desde: '2026-06-01', hasta: '2026-06-01' }, zona).desdeIso,
+      '2026-06-01T04:00:00.000Z')
+  }
+})
+
+test('respeta la zona de cada empresa, también con horario de verano', () => {
+  // Madrid: UTC+1 en invierno, UTC+2 en verano.
+  assert.equal(limitesDelRango({ desde: '2026-01-15', hasta: '2026-01-15' }, 'Europe/Madrid').desdeIso,
+    '2026-01-14T23:00:00.000Z')
+  assert.equal(limitesDelRango({ desde: '2026-07-15', hasta: '2026-07-15' }, 'Europe/Madrid').desdeIso,
+    '2026-07-14T22:00:00.000Z')
+  // El día del cambio de hora (29/03/2026) dura 23 horas.
+  assert.deepEqual(limitesDelRango({ desde: '2026-03-29', hasta: '2026-03-29' }, 'Europe/Madrid'),
+    { desdeIso: '2026-03-28T23:00:00.000Z', hastaIso: '2026-03-29T21:59:59.999Z' })
+})
+
+test('el resultado no depende del huso del equipo donde se abre la pantalla', () => {
+  const antes = process.env.TZ
+  try {
+    for (const tz of ['UTC', 'Asia/Tokyo', 'America/Los_Angeles']) {
+      process.env.TZ = tz
+      assert.equal(limitesDelRango({ desde: '2026-12-28', hasta: '2026-12-28' }, 'America/Santo_Domingo').desdeIso,
+        '2026-12-28T04:00:00.000Z', tz)
+    }
+  } finally {
+    if (antes === undefined) delete process.env.TZ; else process.env.TZ = antes
+  }
+})

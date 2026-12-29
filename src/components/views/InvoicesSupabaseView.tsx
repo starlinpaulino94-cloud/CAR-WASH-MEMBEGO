@@ -17,7 +17,7 @@ import { ExportButton } from '../common/ExportButton';
 import { invoicesExport } from '../../lib/exportSpecs';
 import { FiltroFechas } from '../common/FiltroFechas';
 import { RejillaKpi, Kpi } from '../common/RejillaKpi';
-import { SeleccionFecha, rangoDeFechas } from '../../lib/rangosFecha';
+import { SeleccionFecha, rangoDeFechas, limitesDelRango } from '../../lib/rangosFecha';
 import { fetchResumenFacturas, ResumenFacturas } from '../../data/reportsRepository';
 import { etiquetaMetodo } from '../../lib/etiquetas';
 
@@ -88,8 +88,9 @@ export const InvoicesSupabaseView: React.FC = () => {
     setLoadError(null);
     try {
       const { desde, hasta } = rangoDeFechas(sel);
-      const desdeIso = `${desde}T00:00:00`;
-      const hastaIso = `${hasta}T23:59:59.999`;
+      // El listado corta el día donde lo cortan sus tarjetas: en la zona de la
+      // empresa, no en la medianoche del servidor.
+      const { desdeIso, hastaIso } = limitesDelRango({ desde, hasta }, company?.timezone);
       const [pageData, resumenData, fisc] = await Promise.all([
         fetchInvoicePage({ branchId: branch.id, page, pageSize: PAGE_SIZE, search, kind, fromDate: desdeIso, toDate: hastaIso }),
         fetchResumenFacturas(branch.id, desde, hasta, kind === 'all' ? null : kind),
@@ -104,7 +105,7 @@ export const InvoicesSupabaseView: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [branch, page, search, kind, sel]);
+  }, [branch, page, search, kind, sel, company?.timezone]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setPage(0); }, [sel, kind]);

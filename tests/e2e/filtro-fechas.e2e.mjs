@@ -58,7 +58,11 @@ sql(`
   ${factura('e2e-ff-1', 'Cliente Dentro Del Rango', 'DEN001')}
   ${factura('e2e-ff-2', 'Cliente Fuera Del Rango', 'FUE001')}
   ${factura('e2e-ff-3', 'Cliente De Hoy', 'HOY001')}
+  ${factura('e2e-ff-4', 'Cliente De Noche', 'NOC001')}
   reset role;
+  -- Una venta a las 9 p. m. del 20 de abril. Para el servidor (UTC) ya es 21.
+  update public.invoices set created_at = timestamptz '2026-04-20 21:00:00-04'
+   where customer_name = 'Cliente De Noche';
   update public.invoices set created_at = timestamptz '2026-03-10 12:00:00-04'
    where customer_name = 'Cliente Dentro Del Rango';
   update public.invoices set created_at = timestamptz '2026-03-25 12:00:00-04'
@@ -255,6 +259,36 @@ check('Caja gerencial: la última consulta lleva las dos fechas tecleadas',
 check('Caja gerencial: ninguna consulta con el año a medias',
   caja.length > 0 && aMedias(caja).length === 0,
   aMedias(caja).map(p => `${p.rpc}:${p.desde}→${p.hasta}`).join(' ') || 'ninguna');
+
+// =========================================================================
+console.log('\n[6] Facturas: la venta de las 9 p. m. es del día en que se hizo');
+// =========================================================================
+// Las tarjetas cortan el día en la zona de la empresa. El listado mandaba la
+// fecha sin zona y el servidor ponía la medianoche en UTC: la venta de las
+// 9 p. m. del 20 salía en el listado del 21 con las tarjetas del 21 en cero.
+const filtrarDia = async (dia, mes, anioTxt) => {
+  await page.getByRole('button', { name: 'Rango', exact: true }).click();
+  await page.waitForTimeout(600);
+  await teclear('ff-desde', dia, mes, anioTxt);
+  await page.waitForTimeout(900);
+  await teclear('ff-hasta', dia, mes, anioTxt, { salir: true });
+  await page.waitForTimeout(2500);
+};
+await go(/^Facturación/, /^Facturas/);
+await filtrarDia('20', '04', '2026');
+const lista20 = await page.locator('main').innerText();
+check('Facturas: el 20 de abril el listado trae la venta de las 9 p. m.',
+  lista20.includes('Cliente De Noche'));
+check('Facturas: y las tarjetas cuentan ese mismo comprobante',
+  /1 comprobantes/.test(lista20), (lista20.match(/\d+ comprobantes/) ?? ['sin tarjeta'])[0]);
+
+await page.getByRole('button', { name: 'Hoy', exact: true }).click();
+await page.waitForTimeout(1200);
+await filtrarDia('21', '04', '2026');
+const lista21 = await page.locator('main').innerText();
+check('Facturas: el 21 de abril no aparece ni en el listado ni en las tarjetas',
+  !lista21.includes('Cliente De Noche') && /0 comprobantes/.test(lista21),
+  (lista21.match(/\d+ comprobantes/) ?? ['sin tarjeta'])[0]);
 
 await browser.close();
 
