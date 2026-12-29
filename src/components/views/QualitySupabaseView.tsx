@@ -16,6 +16,7 @@ import { RejillaKpi, Kpi } from '../common/RejillaKpi';
 import { TablaDatos } from '../common/TablaDatos';
 import { FiltroFechas } from '../common/FiltroFechas';
 import { SeleccionFecha, rangoDeFechas } from '../../lib/rangosFecha';
+import { useUltimaPeticion, usePagina } from '../../hooks/useUltimaPeticion';
 
 type Seccion = 'resumen' | 'historial' | 'config';
 
@@ -79,12 +80,16 @@ const Resumen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { desde, hasta } = rangoDeFechas(sel);
+  const pedirTurno = useUltimaPeticion();
 
   useEffect(() => {
+    const vigente = pedirTurno();
     setLoading(true); setError(null);
     fetchResumenCalidad(desde, hasta)
-      .then(setData).catch(e => setError(e instanceof Error ? e.message : 'No se pudo cargar')).finally(() => setLoading(false));
-  }, [desde, hasta]);
+      .then(r => { if (vigente()) setData(r); })
+      .catch(e => { if (vigente()) setError(e instanceof Error ? e.message : 'No se pudo cargar'); })
+      .finally(() => { if (vigente()) setLoading(false); });
+  }, [desde, hasta, pedirTurno]);
 
   const kpis: Kpi[] = useMemo(() => data ? [
     { id: 'primera', label: 'Aprobado a la primera', valor: data.tasa_aprobacion_primera === null ? '—' : `${data.tasa_aprobacion_primera}%`,
@@ -140,24 +145,27 @@ const Historial: React.FC<{ branchId: string | null }> = ({ branchId }) => {
   const [washerId, setWasherId] = useState('');
   const [result, setResult] = useState('');
   const [busqueda, setBusqueda] = useState('');
-  const [page, setPage] = useState(0);
   const [washers, setWashers] = useState<Profile[]>([]);
   const [data, setData] = useState<{ total: number; rows: RevisionCalidad[] }>({ total: 0, rows: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { desde, hasta } = rangoDeFechas(sel);
   const PAGE = 25;
+  const [page, setPage] = usePagina([desde, hasta, washerId, result]);
+  const pedirTurno = useUltimaPeticion();
 
   useEffect(() => { if (branchId) fetchOperators(branchId).then(setWashers).catch(() => setWashers([])); }, [branchId]);
 
   const cargar = useCallback(() => {
+    const vigente = pedirTurno();
     setLoading(true); setError(null);
     fetchHistorialCalidad(desde, hasta, washerId || null, result || null, page, PAGE)
-      .then(setData).catch(e => setError(e instanceof Error ? e.message : 'No se pudo cargar')).finally(() => setLoading(false));
-  }, [desde, hasta, washerId, result, page]);
+      .then(r => { if (vigente()) setData(r); })
+      .catch(e => { if (vigente()) setError(e instanceof Error ? e.message : 'No se pudo cargar'); })
+      .finally(() => { if (vigente()) setLoading(false); });
+  }, [desde, hasta, washerId, result, page, pedirTurno]);
 
   useEffect(() => { cargar(); }, [cargar]);
-  useEffect(() => { setPage(0); }, [desde, hasta, washerId, result]);
 
   // El buscador filtra en cliente sobre la página (orden/placa): es texto libre
   // sobre un conjunto ya acotado por el servidor, no sobre todo el histórico.

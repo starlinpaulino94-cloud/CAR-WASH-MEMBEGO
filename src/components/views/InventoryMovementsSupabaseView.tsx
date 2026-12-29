@@ -14,6 +14,7 @@ import { SeleccionFecha, rangoDeFechas, describirRango } from '../../lib/rangosF
 import { etiquetaMovimiento } from '../../lib/etiquetas';
 import { toCsv, downloadCsv, stampedName } from '../../lib/csv';
 import { ReporteImprimible, imprimirReporte } from '../common/ReporteImprimible';
+import { useUltimaPeticion, usePagina } from '../../hooks/useUltimaPeticion';
 
 const PAGE_SIZE = 25;
 
@@ -57,7 +58,6 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
   const [sel, setSel] = useState<SeleccionFecha>({ preset: 'este_mes' });
   const [tipo, setTipo] = useState('');
   const [busqueda, setBusqueda] = useState('');
-  const [page, setPage] = useState(0);
   const [data, setData] = useState<{ total: number; rows: MovimientoKardex[] }>({ total: 0, rows: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -77,18 +77,24 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
     from: desde, to: hasta, kind: tipo || null, search: busqueda || null
   }), [desde, hasta, tipo, busqueda]);
 
+  // Al cambiar cualquier filtro se vuelve a la primera página.
+  const [page, setPage] = usePagina([desde, hasta, tipo, busqueda]);
+  const pedirTurno = useUltimaPeticion();
+  const pedirTurnoDelPapel = useUltimaPeticion();
+
   const cargar = useCallback(() => {
     if (phase !== 'ready') return;
+    const vigente = pedirTurno();
     setLoading(true); setError(null);
     fetchKardexPage(filtros, page, PAGE_SIZE)
-      .then(setData)
-      .catch(err => setError(err instanceof Error ? err.message : 'No se pudo cargar el kardex'))
-      .finally(() => setLoading(false));
-  }, [phase, filtros, page]);
+      .then(r => { if (vigente()) setData(r); })
+      .catch(err => { if (vigente()) setError(err instanceof Error ? err.message : 'No se pudo cargar el kardex'); })
+      .finally(() => { if (vigente()) setLoading(false); });
+  }, [phase, filtros, page, pedirTurno]);
 
   useEffect(() => { cargar(); }, [cargar]);
-  // Al cambiar cualquier filtro se vuelve a la primera página.
-  useEffect(() => { setPage(0); }, [desde, hasta, tipo, busqueda]);
+  // Las filas preparadas para el papel son del filtro anterior: fuera.
+  useEffect(() => { pedirTurnoDelPapel(); setParaImprimir(null); }, [filtros, pedirTurnoDelPapel]);
 
   /** Todo lo que cae dentro del filtro, no solo la página visible. */
   const traerTodasLasFiltradas = useCallback(async (): Promise<MovimientoKardex[]> => {
@@ -128,9 +134,12 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
    */
   const prepararImpresion = async () => {
     if (preparando) return;
+    const vigente = pedirTurnoDelPapel();
     setPreparando(true); setError(null);
     try {
-      setParaImprimir(await traerTodasLasFiltradas());
+      const todas = await traerTodasLasFiltradas();
+      // Si el filtro cambió mientras se traían, ya no es lo que dice la cabecera.
+      if (vigente()) setParaImprimir(todas);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo preparar el reporte');
     } finally {

@@ -14,6 +14,7 @@ import { ReporteImprimible, imprimirReporte } from '../common/ReporteImprimible'
 import { Button } from '../ui/button';
 import { Loader2, Printer } from 'lucide-react';
 import { SeleccionFecha, rangoDeFechas, describirRango, formatoFecha } from '../../lib/rangosFecha';
+import { useUltimaPeticion } from '../../hooks/useUltimaPeticion';
 
 /**
  * Rentabilidad: el estado de resultados estimado, en cascada y honesto.
@@ -56,26 +57,33 @@ export const ProfitReportSupabaseView: React.FC = () => {
 
   const { desde, hasta } = rangoDeFechas(sel);
 
+  const pedirTurno = useUltimaPeticion();
+  const pedirTurnoDelDetalle = useUltimaPeticion();
+
   const reload = useCallback(() => {
     if (phase !== 'ready' || !allowed) return;
+    const vigente = pedirTurno();
     setLoading(true); setError(null);
     fetchReporteRentabilidad(desde, hasta, branchId || null)
-      .then(setReport)
-      .catch(err => setError(err instanceof Error ? err.message : 'No se pudo cargar el reporte'))
-      .finally(() => setLoading(false));
-  }, [phase, allowed, desde, hasta, branchId]);
+      .then(r => { if (vigente()) setReport(r); })
+      .catch(err => { if (vigente()) setError(err instanceof Error ? err.message : 'No se pudo cargar el reporte'); })
+      .finally(() => { if (vigente()) setLoading(false); });
+  }, [phase, allowed, desde, hasta, branchId, pedirTurno]);
 
   useEffect(() => { reload(); }, [reload]);
 
   // Cambió el universo: el detalle cargado ya no corresponde.
-  useEffect(() => { setRenglones(null); }, [desde, hasta, branchId]);
+  useEffect(() => { pedirTurnoDelDetalle(); setRenglones(null); }, [desde, hasta, branchId, pedirTurnoDelDetalle]);
 
   const prepararImpresion = async () => {
     if (preparando || !report) return;
     if (!conDetalle || renglones) { imprimirReporte('carta'); return; }
+    const vigente = pedirTurnoDelDetalle();
     setPreparando(true); setError(null);
     try {
-      setRenglones(await fetchRenglonesRentabilidad(desde, hasta, branchId || null));
+      const detalle = await fetchRenglonesRentabilidad(desde, hasta, branchId || null);
+      // Un detalle pedido con el filtro anterior no va bajo la cabecera nueva.
+      if (vigente()) setRenglones(detalle);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo preparar el detalle');
     } finally {
