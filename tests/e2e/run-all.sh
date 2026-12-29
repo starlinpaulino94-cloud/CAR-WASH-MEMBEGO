@@ -59,7 +59,7 @@ if [ "$listo" -ne 1 ]; then
   exit 1
 fi
 
-SUITES=(admin-views flujo-completo invoices pos-cash orders-kanban membego-canje responsive filtro-fechas)
+SUITES=(admin-views flujo-completo invoices pos-cash orders-kanban membego-canje responsive filtro-fechas respuestas-tardias)
 fallos=0
 for s in "${SUITES[@]}"; do
   echo "──────── $s"

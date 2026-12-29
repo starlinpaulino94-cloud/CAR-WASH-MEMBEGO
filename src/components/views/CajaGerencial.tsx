@@ -16,6 +16,7 @@ import { PanelDetalle } from '../common/PanelDetalle';
 import { ReporteImprimible, imprimirReporte } from '../common/ReporteImprimible';
 import { SeleccionFecha, rangoDeFechas, describirRango } from '../../lib/rangosFecha';
 import { etiquetaMetodo } from '../../lib/etiquetas';
+import { useUltimaPeticion, usePagina } from '../../hooks/useUltimaPeticion';
 
 /**
  * Caja · lectura gerencial.
@@ -37,7 +38,6 @@ export const CajaGerencial: React.FC<{ branchId: string }> = ({ branchId }) => {
   const [cashierId, setCashierId] = useState('');
   const [estado, setEstado] = useState('');
   const [diferencia, setDiferencia] = useState('');
-  const [page, setPage] = useState(0);
   const [cajeros, setCajeros] = useState<Profile[]>([]);
   const [resumen, setResumen] = useState<ResumenCaja | null>(null);
   const [data, setData] = useState<{ total: number; rows: SesionCaja[] }>({ total: 0, rows: [] });
@@ -63,25 +63,33 @@ export const CajaGerencial: React.FC<{ branchId: string }> = ({ branchId }) => {
   const [conDetalle, setConDetalle] = useState(true);
 
   const { desde, hasta } = rangoDeFechas(sel);
+  const [page, setPage] = usePagina([branchId, desde, hasta, cashierId, estado, diferencia]);
+  const pedirTurno = useUltimaPeticion();
+  const pedirTurnoDeSesion = useUltimaPeticion();
 
   useEffect(() => { fetchOperators(branchId).then(setCajeros).catch(() => setCajeros([])); }, [branchId]);
 
   const cargar = useCallback(() => {
+    const vigente = pedirTurno();
     setLoading(true); setError(null);
     Promise.all([
       fetchResumenCaja(branchId, desde, hasta, cashierId || null),
       fetchSesionesCaja(branchId, desde, hasta, cashierId || null, estado || null, diferencia || null, page, PAGE)
-    ]).then(([r, s]) => { setResumen(r); setData(s); })
-      .catch(e => setError(e instanceof Error ? e.message : 'No se pudo cargar'))
-      .finally(() => setLoading(false));
-  }, [branchId, desde, hasta, cashierId, estado, diferencia, page]);
+    ]).then(([r, s]) => { if (vigente()) { setResumen(r); setData(s); } })
+      .catch(e => { if (vigente()) setError(e instanceof Error ? e.message : 'No se pudo cargar'); })
+      .finally(() => { if (vigente()) setLoading(false); });
+  }, [branchId, desde, hasta, cashierId, estado, diferencia, page, pedirTurno]);
 
   useEffect(() => { cargar(); }, [cargar]);
-  useEffect(() => { setPage(0); }, [desde, hasta, cashierId, estado, diferencia]);
 
   const abrir = (s: SesionCaja) => {
+    // Los movimientos de la sesión que se abrió antes no van en el cierre de esta.
+    const vigente = pedirTurnoDeSesion();
     setSesion(s); setMovs([]); setMovsCargando(true);
-    fetchCashMovements(s.id).then(setMovs).catch(() => setMovs([])).finally(() => setMovsCargando(false));
+    fetchCashMovements(s.id)
+      .then(m => { if (vigente()) setMovs(m); })
+      .catch(() => { if (vigente()) setMovs([]); })
+      .finally(() => { if (vigente()) setMovsCargando(false); });
   };
 
   const money = (c: number) => formatCents(c, symbol);

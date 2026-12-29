@@ -17,6 +17,7 @@ import {
 } from '../../data/reportsRepository';
 import { FormModal, Field, textInputClass } from '../common/FormModal';
 import { CampoFecha } from '../common/CampoFecha';
+import { useUltimaPeticion } from '../../hooks/useUltimaPeticion';
 
 /**
  * COMISIONES Y METAS — lo que cada lavador produce contra lo que cuesta.
@@ -81,21 +82,28 @@ export const CommissionsSupabaseView: React.FC = () => {
   const [ordenes, setOrdenes] = useState<OrdenLavador[]>([]);
   const [detalleCargando, setDetalleCargando] = useState(false);
 
+  const pedirTurno = useUltimaPeticion();
+  const pedirTurnoDelDetalle = useUltimaPeticion();
+
   const cargar = useCallback(async () => {
+    const vigente = pedirTurno();
     setLoading(true);
     setError(null);
     try {
-      setFilas(await fetchRendimientoLavadores(desde, hasta));
+      const rendimiento = await fetchRendimientoLavadores(desde, hasta);
+      if (vigente()) setFilas(rendimiento);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar el rendimiento');
+      if (vigente()) setError(err instanceof Error ? err.message : 'No se pudo cargar el rendimiento');
     } finally {
-      setLoading(false);
+      if (vigente()) setLoading(false);
     }
-  }, [desde, hasta]);
+  }, [desde, hasta, pedirTurno]);
 
   useEffect(() => { void cargar(); }, [cargar]);
 
   const verDetalle = useCallback(async (profileId: string) => {
+    // Si se abrió otro lavador mientras tanto, lo de este ya no se muestra.
+    const vigente = pedirTurnoDelDetalle();
     setDetalleCargando(true);
     setDetalle(null);
     setOrdenes([]);
@@ -104,14 +112,15 @@ export const CommissionsSupabaseView: React.FC = () => {
         fetchReporteLavadores(desde, hasta, null, profileId),
         fetchOrdenesDelLavador(desde, hasta, profileId, 0, 100)
       ]);
+      if (!vigente()) return;
       setDetalle(lav[0] ?? null);
       setOrdenes(ord.rows);
     } catch {
-      setDetalle(null);
+      if (vigente()) setDetalle(null);
     } finally {
-      setDetalleCargando(false);
+      if (vigente()) setDetalleCargando(false);
     }
-  }, [desde, hasta]);
+  }, [desde, hasta, pedirTurnoDelDetalle]);
 
   // --- Fijar meta
   const [metaTarget, setMetaTarget] = useState<RendimientoLavador | null>(null);

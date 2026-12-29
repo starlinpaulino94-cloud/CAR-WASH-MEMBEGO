@@ -20,6 +20,7 @@ import { RejillaKpi, Kpi } from '../common/RejillaKpi';
 import { SeleccionFecha, rangoDeFechas, limitesDelRango } from '../../lib/rangosFecha';
 import { fetchResumenFacturas, ResumenFacturas } from '../../data/reportsRepository';
 import { etiquetaMetodo } from '../../lib/etiquetas';
+import { useUltimaPeticion, usePagina } from '../../hooks/useUltimaPeticion';
 
 const PAGE_SIZE = 25;
 
@@ -50,10 +51,12 @@ export const InvoicesSupabaseView: React.FC = () => {
   const [total, setTotal] = useState(0);
   const [sel, setSel] = useState<SeleccionFecha>({ preset: 'este_mes' });
   const [resumen, setResumen] = useState<ResumenFacturas | null>(null);
-  const [page, setPage] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<InvoiceKindFilter>('all');
+  // Cambiar de periodo, de tipo o de búsqueda devuelve a la primera página.
+  const [page, setPage] = usePagina([branch?.id, sel, kind, search]);
+  const pedirTurno = useUltimaPeticion();
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -75,15 +78,13 @@ export const InvoicesSupabaseView: React.FC = () => {
   // Búsqueda con retardo: sin esto, cada tecla dispararía una consulta al
   // servidor y un re-render de la tabla completa.
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      setSearch(searchInput);
-      setPage(0);
-    }, 350);
+    const id = window.setTimeout(() => setSearch(searchInput), 350);
     return () => window.clearTimeout(id);
   }, [searchInput]);
 
   const load = useCallback(async () => {
     if (!branch) return;
+    const vigente = pedirTurno();
     setLoading(true);
     setLoadError(null);
     try {
@@ -96,19 +97,19 @@ export const InvoicesSupabaseView: React.FC = () => {
         fetchResumenFacturas(branch.id, desde, hasta, kind === 'all' ? null : kind),
         fetchFiscalStatus()
       ]);
+      if (!vigente()) return;   // llegó tarde: ya hay otra consulta en camino
       setRows(pageData.rows);
       setTotal(pageData.total);
       setResumen(resumenData);
       setFiscal(fisc);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'No se pudo cargar el historial');
+      if (vigente()) setLoadError(err instanceof Error ? err.message : 'No se pudo cargar el historial');
     } finally {
-      setLoading(false);
+      if (vigente()) setLoading(false);
     }
-  }, [branch, page, search, kind, sel, company?.timezone]);
+  }, [branch, page, search, kind, sel, company?.timezone, pedirTurno]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setPage(0); }, [sel, kind]);
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canAnnul = can(profile, 'annulInvoice');
@@ -260,7 +261,7 @@ export const InvoicesSupabaseView: React.FC = () => {
           {FILTERS.map(f => (
             <button
               key={f.id}
-              onClick={() => { setKind(f.id); setPage(0); }}
+              onClick={() => setKind(f.id)}
               aria-pressed={kind === f.id}
               className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
                 kind === f.id

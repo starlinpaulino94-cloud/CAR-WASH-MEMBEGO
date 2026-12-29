@@ -20,6 +20,7 @@ import { ComandaOrdenModal } from '../modals/ComandaOrdenModal';
 import { EditOrderSupabaseModal } from '../modals/EditOrderSupabaseModal';
 import { can } from '../../lib/auth';
 import { ConfirmarEliminar } from '../common/ConfirmarEliminar';
+import { useUltimaPeticion, usePagina } from '../../hooks/useUltimaPeticion';
 
 const PAGE_SIZE = 25;
 
@@ -71,7 +72,6 @@ export const OrdersSupabaseView: React.FC = () => {
   const [washerId, setWasherId] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [payment, setPayment] = useState('');
-  const [page, setPage] = useState(0);
 
   const [washers, setWashers] = useState<Profile[]>([]);
   const [services, setServices] = useState<ServiceWithPrices[]>([]);
@@ -102,17 +102,22 @@ export const OrdersSupabaseView: React.FC = () => {
     washerId: washerId || null, serviceId: serviceId || null, payment: payment || null
   }), [desde, hasta, status, busqueda, washerId, serviceId, payment]);
 
+  // Al cambiar cualquier filtro se vuelve a la primera página.
+  const [page, setPage] = usePagina([branch?.id, desde, hasta, status, busqueda, washerId, serviceId, payment]);
+  const pedirTurno = useUltimaPeticion();
+  const pedirTurnoDelDetalle = useUltimaPeticion();
+
   const load = useCallback(() => {
     if (phase !== 'ready' || !branch) return;
+    const vigente = pedirTurno();
     setLoading(true); setError(null);
     fetchOrdersPage(branch.id, filtros, page, PAGE_SIZE)
-      .then(setData)
-      .catch(err => setError(err instanceof Error ? err.message : 'No se pudieron cargar las órdenes'))
-      .finally(() => setLoading(false));
-  }, [phase, branch, filtros, page]);
+      .then(r => { if (vigente()) setData(r); })
+      .catch(err => { if (vigente()) setError(err instanceof Error ? err.message : 'No se pudieron cargar las órdenes'); })
+      .finally(() => { if (vigente()) setLoading(false); });
+  }, [phase, branch, filtros, page, pedirTurno]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(0); }, [desde, hasta, status, busqueda, washerId, serviceId, payment]);
 
   // Los nombres de lavadores para el papel se resuelven al abrir la impresión.
   useEffect(() => {
@@ -130,8 +135,12 @@ export const OrdersSupabaseView: React.FC = () => {
   }, [imprimiendo]);
 
   const abrirDetalle = (id: string) => {
+    const vigente = pedirTurnoDelDetalle();
     setDetalle(null); setDetalleCargando(true);
-    fetchDetalleOrden(id).then(setDetalle).catch(() => setDetalle(null)).finally(() => setDetalleCargando(false));
+    fetchDetalleOrden(id)
+      .then(d => { if (vigente()) setDetalle(d); })
+      .catch(() => { if (vigente()) setDetalle(null); })
+      .finally(() => { if (vigente()) setDetalleCargando(false); });
   };
 
   // Las banderas operativas de la página, para el aviso de arriba.
