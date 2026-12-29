@@ -62,10 +62,14 @@ begin
          (v_inv2, 'service', test.var('serv')::uuid, 'Lavado Alfa', 1, 50000);
 
   -- Cobros en caja: efectivo y tarjeta. Sin sesión de caja para no arrastrar
-  -- el arqueo; el reporte lee cash_movements por invoice_id.
+  -- el arqueo. Hasta la C7 el reporte leía de aquí; hoy la caja solo es la caja.
   insert into public.cash_movements (company_id, cash_session_id, type, method, amount_cents, reason, invoice_id)
   values (test.var('c_a')::uuid, v_sess, 'inflow', 'efectivo', 118000, 'Factura RPT-1', v_inv1),
          (test.var('c_a')::uuid, v_sess, 'inflow', 'tarjeta', 59000, 'Factura RPT-2', v_inv2);
+  -- Y la forma de pago de cada factura, que es de donde lee ahora el reporte
+  -- (migración 20261229140000). `create_invoice` escribe las dos cosas.
+  insert into public.invoice_payments (invoice_id, method, amount_cents)
+  values (v_inv1, 'efectivo', 118000), (v_inv2, 'tarjeta', 59000);
 
   -- Una orden entregada compartida por op1 y op2, con inicio y entrega a 30 min.
   insert into public.work_orders (company_id, branch_id, order_number, customer_name,

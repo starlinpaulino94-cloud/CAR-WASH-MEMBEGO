@@ -243,7 +243,7 @@ export const SalesReportSupabaseView: React.FC = () => {
     report.por_servicio.forEach(s => L.push(`${s.name};${s.qty};${m(s.sales_cents)}`));
     L.push('', 'POR PRODUCTO;Cant.;Importe');
     report.por_producto.forEach(s => L.push(`${s.name};${s.qty};${m(s.sales_cents)}`));
-    L.push('', 'POR MÉTODO;Importe');
+    L.push('', 'POR FORMA DE PAGO;Importe');
     report.por_metodo.forEach(x => L.push(`${etiquetaMetodo(x.method)};${m(x.amount_cents)}`));
     L.push('', 'POR CAJERO;Facturas;Importe');
     report.por_cajero.forEach(x => L.push(`${x.name};${x.invoice_count};${m(x.sales_cents)}`));
@@ -346,16 +346,21 @@ export const SalesReportSupabaseView: React.FC = () => {
             etiqueta="Ventas por producto" />
         </section>
         <section className="space-y-2">
-          <h3 className="font-bold text-strong text-sm">Cobros por método</h3>
+          <h3 className="font-bold text-strong text-sm">Ventas por forma de pago</h3>
+          <p className="text-xs text-muted">
+            Cómo se pagaron las ventas vigentes del periodo, lo fiado incluido: la suma es igual a
+            «Ventas». Lo cobrado por una factura anulada no cuenta. El dinero que entró esos días
+            —abonos a cuentas viejas incluidos— se ve en Caja.
+          </p>
           <TablaDatos
             columnas={[
               { id: 'm', label: 'Método', render: x => etiquetaMetodo(x.method) },
               { id: 'i', label: 'Importe', numerica: true, render: x => money(x.amount_cents) }
             ]}
             filas={report?.por_metodo ?? []} clave={x => x.method}
-            cargando={loading} vacio="Sin cobros registrados."
-            onFila={x => abrirDrill(`Cobros en ${etiquetaMetodo(x.method)}`, { payment_method: x.method })}
-            etiqueta="Cobros por método" />
+            cargando={loading} vacio="Sin ventas en el periodo."
+            onFila={x => abrirDrill(`Ventas · ${etiquetaMetodo(x.method)}`, { payment_method: x.method })}
+            etiqueta="Ventas por forma de pago" />
         </section>
         <section className="space-y-2">
           <h3 className="font-bold text-strong text-sm">Ventas por cajero</h3>
@@ -447,7 +452,7 @@ export const SalesReportSupabaseView: React.FC = () => {
               mismas facturas.
             </p>
           )}
-          <h3>Cobros por método</h3>
+          <h3>Ventas por forma de pago</h3>
           <table><thead><tr><th>Método</th><th className="num">Importe</th></tr></thead>
             <tbody>{report.por_metodo.map(x => (
               <tr key={x.method}><td>{etiquetaMetodo(x.method)}</td><td className="num">{money(x.amount_cents)}</td></tr>))}</tbody></table>
@@ -516,7 +521,7 @@ export const SalesReportSupabaseView: React.FC = () => {
             </>
           )}
 
-          <p className="pr-nota">Ventas de facturas vigentes; las anuladas se cuentan aparte y las notas de crédito quedan fuera. Cobros según los movimientos de caja del periodo.{conDetalle && renglones ? ' El detalle solo incluye facturas vigentes, para que sume lo mismo que el resumen.' : ''}</p>
+          <p className="pr-nota">Ventas de facturas vigentes; las anuladas se cuentan aparte y las notas de crédito quedan fuera. Las formas de pago son las de esas mismas ventas, lo fiado incluido, y suman lo mismo.{conDetalle && renglones ? ' El detalle solo incluye facturas vigentes, para que sume lo mismo que el resumen.' : ''}</p>
         </ReporteImprimible>
       )}
     </div>

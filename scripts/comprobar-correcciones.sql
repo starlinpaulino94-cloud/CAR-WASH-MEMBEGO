@@ -11,7 +11,7 @@
 -- conoce la variable que arregló el filtro «Activas», y si las funciones del
 -- canje son `security definer` —lo único que permite al cajero anotarlo—.
 --
--- Solo lee. Pegar en Supabase → SQL Editor. Las seis filas deben decir «OK».
+-- Solo lee. Pegar en Supabase → SQL Editor. Las siete filas deben decir «OK».
 -- ════════════════════════════════════════════════════════════════════
 select
   'Órdenes, Kardex, Calidad y Caja' as que_se_arregla,
@@ -48,6 +48,17 @@ select 'Un solo día del negocio (nómina, comisiones, vencimientos)',
                        and column_name = 'earned_on' and column_default ilike '%hoy_del_negocio%')
          then 'OK'
        else 'A MEDIAS: la función existe pero la comisión sigue tomando la fecha del servidor' end
+
+union all
+select 'Ventas por forma de pago cuadra con las ventas',
+  case when to_regclass('public.invoice_payments') is null
+         then 'FALTA: la migración 20261229140000 no llegó'
+       when (select prosrc from pg_proc where proname = 'sales_report'
+               and pronamespace = 'public'::regnamespace) like '%invoice_payments%'
+        and (select prosrc from pg_proc where proname = 'create_invoice'
+               and pronamespace = 'public'::regnamespace) like '%invoice_payments%'
+         then 'OK'
+       else 'A MEDIAS: la tabla existe pero la venta o el reporte siguen sin usarla' end
 
 union all
 select 'Servicios que puede pagar una membresía',
