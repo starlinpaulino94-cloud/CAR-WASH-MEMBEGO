@@ -1,6 +1,6 @@
 import React from 'react';
 import { FiltrosReporte } from '../../data/reportsRepository';
-import { METODO_PAGO } from '../../lib/etiquetas';
+import { METODO_PAGO, SIN_FORMA_DE_PAGO, etiquetaMetodo } from '../../lib/etiquetas';
 
 /**
  * Los filtros avanzados de un reporte: sucursal, cajero, lavador, servicio,
@@ -86,7 +86,11 @@ export const FiltrosReporteBar: React.FC<{
         <Campo etiqueta="Método">
           <select className={sel} disabled={disabled} value={valor.payment_method ?? ''} onChange={e => set('payment_method', e.target.value)}>
             <option value="">Todos</option>
-            {Object.entries(METODO_PAGO).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            {/* «Mixto» no es una forma de pago de una factura: una venta pagada con
+                dos métodos aparece al filtrar por cualquiera de los dos. */}
+            {Object.entries(METODO_PAGO).filter(([id]) => id !== 'mixto')
+              .map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            <option value={SIN_FORMA_DE_PAGO}>{etiquetaMetodo(SIN_FORMA_DE_PAGO)}</option>
           </select>
         </Campo>
       )}

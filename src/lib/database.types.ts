@@ -1217,6 +1217,38 @@ export interface Database {
           },
         ];
       };
+      // Cómo se pagó cada factura: una fila por método, lo fiado incluido
+      // (migración 20261229140000). Solo se lee y se inserta.
+      invoice_payments: {
+        Row: {
+          id: string;
+          company_id: string;
+          invoice_id: string;
+          method: "efectivo" | "tarjeta" | "transferencia" | "pago_movil" | "membego_beneficio" | "credito" | "cortesia" | "mixto";
+          amount_cents: number;
+          reference: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id?: string;
+          invoice_id: string;
+          method: "efectivo" | "tarjeta" | "transferencia" | "pago_movil" | "membego_beneficio" | "credito" | "cortesia" | "mixto";
+          amount_cents: number;
+          reference?: string | null;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "invoice_payments_invoice_same_company";
+            columns: ["invoice_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id", "company_id"];
+          }
+        ];
+      };
       invoices: {
         Row: {
           id: string;

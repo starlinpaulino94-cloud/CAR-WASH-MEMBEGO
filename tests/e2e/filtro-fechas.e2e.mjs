@@ -182,6 +182,24 @@ check('NINGUNA consulta salió con el año a medio escribir (0002, 0020, 0202…
   aMedias(ventas).length === 0,
   aMedias(ventas).map(p => `${p.desde}→${p.hasta}`).join(' ') || 'ninguna');
 
+// Las ventas de esta prueba se cobran con tarjeta y SIN caja abierta. Antes no
+// aparecían en ningún método: la forma de pago solo quedaba en los movimientos
+// de caja. Ahora la tabla tiene que sumar lo mismo que «Ventas».
+{
+  const pantalla = await page.locator('main').innerText();
+  const tabla = pantalla.slice(pantalla.indexOf('Ventas por forma de pago'));
+  const importe = (tabla.match(/Tarjeta\s+(RD\$\s?[\d.,]+)/) ?? [])[1];
+  const totalVentas = sql(`select total_cents from public.invoices
+                            where customer_name = 'Cliente Dentro Del Rango'`);
+  const esperado = (Number(totalVentas) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+  check('la venta con tarjeta cobrada sin caja abierta sale en «Ventas por forma de pago»',
+    pantalla.includes('Ventas por forma de pago') && !!importe,
+    importe ?? 'sin renglón de tarjeta');
+  check('y su importe es el de la venta del periodo',
+    (importe ?? '').replace(/[^\d.,]/g, '') === esperado,
+    `${importe ?? '—'} · esperado ${esperado}`);
+}
+
 // =========================================================================
 console.log('\n[2] Ventas: el año en dos cifras');
 // =========================================================================
@@ -216,6 +234,8 @@ check('la cabecera del papel dice el periodo tecleado',
   (papel.match(/Periodo:[^\n]*\n?[^\n]*/) ?? [''])[0].replace(/\n/g, ' '));
 check('el papel trae la venta de dentro del rango',
   papel.includes('Cliente Dentro Del Rango'));
+check('el papel trae la forma de pago de esa venta',
+  /Ventas por forma de pago[\s\S]*Tarjeta/i.test(papel));
 check('y NO trae la venta del 25 de marzo, que queda fuera',
   !papel.includes('Cliente Fuera Del Rango') && !papel.includes('FUE001'));
 check('ni la venta de hoy',
