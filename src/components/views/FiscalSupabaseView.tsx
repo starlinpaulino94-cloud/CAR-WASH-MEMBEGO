@@ -10,6 +10,7 @@ import {
   ViewHeader, ErrorState, InlineAlert, ReadOnlyNotice, SkeletonRows, EmptyRow, StatCard
 } from '../common/DataViewShell';
 import { FormModal, Field, textInputClass } from '../common/FormModal';
+import { CampoFecha } from '../common/CampoFecha';
 
 const TIPOS: { id: NcfType; label: string }[] = [
   { id: 'B01', label: 'B01 · Crédito fiscal' },
@@ -284,8 +285,8 @@ export const FiscalSupabaseView: React.FC = () => {
             </Field>
           </div>
           <Field label="Autorizado hasta" htmlFor="ncf-until">
-            <input id="ncf-until" type="date" className={textInputClass} value={form.authorizedUntil}
-              onChange={e => setForm(f => ({ ...f, authorizedUntil: e.target.value }))} />
+            <CampoFecha id="ncf-until" className={textInputClass} value={form.authorizedUntil}
+              onChange={v => setForm(f => ({ ...f, authorizedUntil: v }))} />
           </Field>
           <p className="text-xs text-faint">
             {modal === 'create'

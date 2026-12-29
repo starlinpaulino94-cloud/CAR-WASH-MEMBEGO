@@ -67,6 +67,72 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const ymdLocal = (d: Date): string =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+/**
+ * Los años que este sistema acepta en una fecha escrita a mano.
+ *
+ * No es una regla del negocio sino una barrera contra el teclado: ninguna
+ * venta, nómina ni cita de este lavadero es anterior al 2000 ni posterior al
+ * 2100, así que una fecha fuera de ahí es siempre un dedazo.
+ */
+export const ANIO_MINIMO = 2000;
+export const ANIO_MAXIMO = 2100;
+
+/**
+ * Lo que el usuario QUISO escribir en un campo de fecha.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * POR QUÉ EXISTE
+ *
+ * Un `<input type="date">` acepta el año con los dígitos que se tecleen. Quien
+ * escribe «14/12/26» —como se escribe una fecha en cualquier papel— no obtiene
+ * el 2026 sino el AÑO 26: el navegador entrega `0026-12-14`. La pantalla lo
+ * tomaba tal cual y el reporte salía «del 14/12/0026 al 29/12/2026», es decir,
+ * con TODA la historia del negocio, mientras quien lo imprimía creía estar
+ * viendo quince días. Reproducido con un navegador real antes de escribir esto.
+ *
+ * Y hay un segundo efecto: mientras se teclea «2026» el navegador va
+ * entregando `0002`, `0020`, `0202`… cada uno una fecha «completa».
+ *
+ * LA REGLA
+ *
+ *   · año de uno o dos dígitos → es del siglo actual: 26 es 2026.
+ *   · año fuera de [ANIO_MINIMO, ANIO_MAXIMO] → no es una fecha: null.
+ *   · día que no existe (31 de febrero) → null.
+ *
+ * Acepta las tres formas que entregan los campos nativos: `YYYY-MM-DD` (date),
+ * `YYYY-MM` (month) y `YYYY-MM-DDTHH:MM` (datetime-local). Devuelve la misma
+ * forma, con el año de cuatro dígitos, o null si no hay fecha que rescatar.
+ */
+export function normalizarFechaEscrita(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  const m = /^(\d{1,6})-(\d{2})(?:-(\d{2}))?(T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/.exec(valor.trim());
+  if (!m) return null;
+  let anio = Number(m[1]);
+  const mes = Number(m[2]);
+  const diaDelMes = m[3] === undefined ? null : Number(m[3]);
+  // Una hora sin día no es ninguna de las tres formas.
+  if (m[4] !== undefined && diaDelMes === null) return null;
+  if (anio < 100) anio += 2000;
+  if (anio < ANIO_MINIMO || anio > ANIO_MAXIMO) return null;
+  if (mes < 1 || mes > 12) return null;
+  if (diaDelMes !== null) {
+    const ultimo = new Date(anio, mes, 0).getDate();
+    if (diaDelMes < 1 || diaDelMes > ultimo) return null;
+  }
+  return `${anio}-${pad(mes)}${diaDelMes === null ? '' : `-${pad(diaDelMes)}`}${m[4] ?? ''}`;
+}
+
+/**
+ * ¿Sigue el usuario tecleando el año? El navegador entrega `0002`, `0020` y
+ * `0202` camino de `2026`. Mientras el año no tenga cuatro cifras de verdad no
+ * se puede saber si «0020» es el año 20 o el principio del 2026, así que quien
+ * recibe el valor espera a que el campo pierda el foco para interpretarlo.
+ */
+export function anioAMedioEscribir(valor: string): boolean {
+  const m = /^(\d{1,6})-/.exec(valor);
+  return !!m && Number(m[1]) < 1000;
+}
+
 const dia = (base: Date, delta: number): Date => {
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
   d.setDate(d.getDate() + delta);
@@ -96,19 +162,23 @@ export function rangoDeFechas(sel: SeleccionFecha, hoy: Date = new Date()): Rang
         desde: ymdLocal(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)),
         hasta: ymdLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 0))
       };
+    // Las fechas libres pasan SIEMPRE por normalizarFechaEscrita, venga de
+    // donde venga la selección: un año 0026 no puede llegar al servidor ni
+    // aunque una pantalla se salte el campo compartido. Lo que no es una fecha
+    // cuenta como «todavía no eligió», igual que el vacío.
     case 'fecha': {
-      const f = sel.desde || hoyStr;
+      const f = normalizarFechaEscrita(sel.desde) ?? hoyStr;
       return { desde: f, hasta: f };
     }
     case 'rango': {
-      const desde = sel.desde || hoyStr;
-      const hasta = sel.hasta || desde;
+      const desde = normalizarFechaEscrita(sel.desde) ?? hoyStr;
+      const hasta = normalizarFechaEscrita(sel.hasta) ?? desde;
       // Un rango al revés no revienta: se endereza. Equivocarse eligiendo no
       // puede dejar la pantalla en un estado sin datos e inexplicable.
       return desde <= hasta ? { desde, hasta } : { desde: hasta, hasta: desde };
     }
     case 'mes': {
-      const [y, m] = (sel.mes || `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}`)
+      const [y, m] = (normalizarFechaEscrita(sel.mes) ?? `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}`)
         .split('-').map(Number);
       return {
         desde: ymdLocal(new Date(y, (m || 1) - 1, 1)),
@@ -116,7 +186,8 @@ export function rangoDeFechas(sel: SeleccionFecha, hoy: Date = new Date()): Rang
       };
     }
     case 'anio': {
-      const y = sel.anio ?? hoy.getFullYear();
+      const elegido = sel.anio ?? hoy.getFullYear();
+      const y = elegido >= ANIO_MINIMO && elegido <= ANIO_MAXIMO ? elegido : hoy.getFullYear();
       return { desde: `${y}-01-01`, hasta: `${y}-12-31` };
     }
   }

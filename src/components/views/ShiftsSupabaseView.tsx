@@ -10,6 +10,7 @@ import {
   ViewHeader, ErrorState, InlineAlert, ReadOnlyNotice
 } from '../common/DataViewShell';
 import { FormModal, Field, textInputClass } from '../common/FormModal';
+import { CampoFecha } from '../common/CampoFecha';
 
 /** Lunes de la semana que contiene la fecha dada. */
 const mondayOf = (d: Date): Date => {
@@ -254,12 +255,12 @@ export const ShiftsSupabaseView: React.FC = () => {
             </select>
           </Field>
           <Field label="Entrada" htmlFor="shift-start">
-            <input id="shift-start" type="datetime-local" className={textInputClass}
-              value={form.startsAt} onChange={e => setForm(f => ({ ...f, startsAt: e.target.value }))} />
+            <CampoFecha id="shift-start" tipo="datetime-local" className={textInputClass}
+              value={form.startsAt} onChange={v => setForm(f => ({ ...f, startsAt: v }))} />
           </Field>
           <Field label="Salida" htmlFor="shift-end">
-            <input id="shift-end" type="datetime-local" className={textInputClass}
-              value={form.endsAt} onChange={e => setForm(f => ({ ...f, endsAt: e.target.value }))} />
+            <CampoFecha id="shift-end" tipo="datetime-local" className={textInputClass}
+              value={form.endsAt} onChange={v => setForm(f => ({ ...f, endsAt: v }))} />
           </Field>
           <Field label="Notas" htmlFor="shift-notes">
             <input id="shift-notes" className={textInputClass} value={form.notes}

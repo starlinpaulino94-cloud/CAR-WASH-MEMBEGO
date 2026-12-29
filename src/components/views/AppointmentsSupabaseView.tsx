@@ -15,6 +15,8 @@ import { FormModal, Field, textInputClass } from '../common/FormModal';
 import { useCategoriasServicio } from '../../hooks/useCategoriasServicio';
 import { agruparPorCategoria } from '../../lib/filtroServicios';
 import { OpcionesAgrupadas } from '../common/FiltroCategoriaServicio';
+import { CampoFecha } from '../common/CampoFecha';
+import { ymdLocal } from '../../lib/rangosFecha';
 
 const STATUS_TONE: Record<string, string> = {
   pendiente: 'bg-surface-3/60 text-body',
@@ -30,7 +32,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 
-const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+// El día LOCAL, no el UTC: a partir de las 20:00 toISOString() ya daba mañana.
+const isoDay = ymdLocal;
 
 /**
  * Agenda del día.
@@ -354,8 +357,8 @@ export const AppointmentsSupabaseView: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Día *" htmlFor="ap-day">
-              <input id="ap-day" type="date" className={textInputClass} value={bookDay}
-                onChange={e => setBookDay(e.target.value)} min={isoDay(new Date())} />
+              <CampoFecha id="ap-day" className={textInputClass} value={bookDay}
+                onChange={setBookDay} min={isoDay(new Date())} />
             </Field>
             <Field label="Hora *" htmlFor="ap-time">
               <input id="ap-time" type="time" className={textInputClass} value={time}
