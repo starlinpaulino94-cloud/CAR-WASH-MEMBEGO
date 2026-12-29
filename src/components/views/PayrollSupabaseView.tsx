@@ -15,6 +15,8 @@ import {
   ViewHeader, ErrorState, InlineAlert, ReadOnlyNotice, SkeletonRows, EmptyRow, StatCard
 } from '../common/DataViewShell';
 import { FormModal, Field, textInputClass } from '../common/FormModal';
+import { CampoFecha } from '../common/CampoFecha';
+import { ymdLocal } from '../../lib/rangosFecha';
 
 const TIPOS: { id: PayrollType; label: string }[] = [
   { id: 'solo_comision', label: 'Solo comisión' },
@@ -34,10 +36,12 @@ const ESTADO: Record<string, { label: string; clase: string }> = {
   pagada:   { label: 'Pagada',   clase: 'bg-success/20 text-success' }
 };
 
-const hoyIso = () => new Date().toISOString().slice(0, 10);
+// Con los componentes LOCALES (ymdLocal), nunca toISOString: eso es UTC, y a
+// partir de las 20:00 en República Dominicana «hoy» ya era mañana.
+const hoyIso = () => ymdLocal(new Date());
 const haceDias = (n: number) => {
   const d = new Date(); d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return ymdLocal(d);
 };
 
 const horas = (minutes: number) => `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
@@ -536,12 +540,12 @@ export const PayrollSupabaseView: React.FC = () => {
           onDismissError={() => setError(null)}
         >
           <Field label="Desde" htmlFor="nom-desde">
-            <input id="nom-desde" type="date" className={textInputClass} value={desde}
-              onChange={e => setDesde(e.target.value)} />
+            <CampoFecha id="nom-desde" className={textInputClass} value={desde}
+              onChange={setDesde} />
           </Field>
           <Field label="Hasta" htmlFor="nom-hasta">
-            <input id="nom-hasta" type="date" className={textInputClass} value={hasta}
-              onChange={e => setHasta(e.target.value)} />
+            <CampoFecha id="nom-hasta" className={textInputClass} value={hasta}
+              onChange={setHasta} />
           </Field>
           <p className="text-xs text-faint">
             El sueldo mensual se prorratea sobre 30 días; el pago por hora sale de

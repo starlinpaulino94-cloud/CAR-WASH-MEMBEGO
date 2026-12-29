@@ -16,6 +16,7 @@ import {
   RendimientoLavadorDetalle, OrdenLavador
 } from '../../data/reportsRepository';
 import { FormModal, Field, textInputClass } from '../common/FormModal';
+import { CampoFecha } from '../common/CampoFecha';
 
 /**
  * COMISIONES Y METAS — lo que cada lavador produce contra lo que cuesta.
@@ -172,12 +173,12 @@ export const CommissionsSupabaseView: React.FC = () => {
       <section className="bg-surface border border-line rounded-2xl p-4 flex flex-wrap items-end gap-3">
         <div className="space-y-1">
           <label htmlFor="com-desde" className="text-xs font-semibold text-muted uppercase">Desde</label>
-          <input id="com-desde" type="date" value={desde} onChange={e => setDesde(e.target.value)}
+          <CampoFecha id="com-desde" value={desde} onChange={setDesde}
             className={textInputClass} />
         </div>
         <div className="space-y-1">
           <label htmlFor="com-hasta" className="text-xs font-semibold text-muted uppercase">Hasta</label>
-          <input id="com-hasta" type="date" value={hasta} onChange={e => setHasta(e.target.value)}
+          <CampoFecha id="com-hasta" value={hasta} onChange={setHasta}
             className={textInputClass} />
         </div>
         <Button size="sm" variant="secondary" onClick={() => void cargar()} disabled={loading}>

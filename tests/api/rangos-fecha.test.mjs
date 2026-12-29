@@ -91,3 +91,63 @@ test('describirRango: un día con nombre, un rango con dos fechas', () => {
     '01/09/2026 – 10/09/2026')
   assert.equal(describirRango({ preset: 'fecha', desde: '2026-09-03' }, NOCHE), '03/09/2026')
 })
+
+// ─────────────────────────────────────────── La fecha escrita a mano
+//
+// El reporte impreso que dio origen a esto decía «Periodo: 14/12/0026 –
+// 29/12/2026». Un <input type="date"> entrega `0026-12-14` a quien teclea el
+// año como «26», y la pantalla consultaba desde el año 26: toda la historia.
+
+const { normalizarFechaEscrita, anioAMedioEscribir } = await import('../../src/lib/rangosFecha.ts')
+
+test('año de dos cifras es de este siglo: 0026 es 2026', () => {
+  assert.equal(normalizarFechaEscrita('0026-12-14'), '2026-12-14')
+  assert.equal(normalizarFechaEscrita('0026-12'), '2026-12')
+  assert.equal(normalizarFechaEscrita('0026-12-14T08:30'), '2026-12-14T08:30')
+})
+
+test('una fecha bien escrita no se toca', () => {
+  assert.equal(normalizarFechaEscrita('2026-12-14'), '2026-12-14')
+  assert.equal(normalizarFechaEscrita('2028-02-29'), '2028-02-29')
+})
+
+test('año fuera de rango no es una fecha', () => {
+  assert.equal(normalizarFechaEscrita('0202-12-14'), null)   // a medio teclear 2026
+  assert.equal(normalizarFechaEscrita('1026-12-14'), null)
+  assert.equal(normalizarFechaEscrita('20261-12-14'), null)  // el año admite 6 cifras
+  assert.equal(normalizarFechaEscrita('2101-01-01'), null)
+})
+
+test('lo que no es una fecha, tampoco', () => {
+  for (const v of ['', null, undefined, 'hola', '2026-13-01', '2026-02-30', '2027-02-29', '2026-12T08:30'])
+    assert.equal(normalizarFechaEscrita(v), null, String(v))
+})
+
+test('el año a medio teclear se reconoce', () => {
+  for (const v of ['0002-12-14', '0020-12-14', '0202-12-14', '0026-12'])
+    assert.equal(anioAMedioEscribir(v), true, v)
+  assert.equal(anioAMedioEscribir('2026-12-14'), false)
+  assert.equal(anioAMedioEscribir(''), false)
+})
+
+test('EL CASO DEL REPORTE: un rango con el año 0026 no llega al servidor', () => {
+  const HOY = new Date(2026, 11, 29, 10, 28, 0)
+  assert.deepEqual(
+    rangoDeFechas({ preset: 'rango', desde: '0026-12-14', hasta: '2026-12-29' }, HOY),
+    { desde: '2026-12-14', hasta: '2026-12-29' })
+  assert.equal(
+    describirRango({ preset: 'rango', desde: '0026-12-14', hasta: '2026-12-29' }, HOY),
+    '14/12/2026 – 29/12/2026')
+  assert.deepEqual(rangoDeFechas({ preset: 'fecha', desde: '0026-11-12' }, HOY),
+    { desde: '2026-11-12', hasta: '2026-11-12' })
+  assert.deepEqual(rangoDeFechas({ preset: 'mes', mes: '0026-11' }, HOY),
+    { desde: '2026-11-01', hasta: '2026-11-30' })
+})
+
+test('un año a medias cuenta como «todavía no eligió»: hoy, nunca toda la historia', () => {
+  const HOY = new Date(2026, 11, 29, 10, 28, 0)
+  assert.deepEqual(rangoDeFechas({ preset: 'fecha', desde: '0202-11-12' }, HOY),
+    { desde: '2026-12-29', hasta: '2026-12-29' })
+  assert.deepEqual(rangoDeFechas({ preset: 'anio', anio: 26 }, HOY),
+    { desde: '2026-01-01', hasta: '2026-12-31' })
+})

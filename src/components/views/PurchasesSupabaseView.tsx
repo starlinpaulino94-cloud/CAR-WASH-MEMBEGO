@@ -16,6 +16,8 @@ import {
 import { FormModal, Field, textInputClass } from '../common/FormModal';
 import { RejillaKpi } from '../common/RejillaKpi';
 import { fetchResumenCompras, ResumenCompras } from '../../data/reportsRepository';
+import { CampoFecha } from '../common/CampoFecha';
+import { ymdLocal } from '../../lib/rangosFecha';
 
 const PAGE_SIZE = 25;
 
@@ -167,7 +169,7 @@ export const PurchasesSupabaseView: React.FC = () => {
 
   if (q.error) return <ErrorState message={q.error} onRetry={q.reload} title="No se pudieron cargar las compras" />;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymdLocal(new Date());   // local, no UTC: a las 20:00 «hoy» sigue siendo hoy
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -351,8 +353,8 @@ export const PurchasesSupabaseView: React.FC = () => {
             </label>
             {isCredit ? (
               <Field label="Vence *" htmlFor="pur-due">
-                <input id="pur-due" type="date" className={textInputClass} value={dueDate}
-                  onChange={e => setDueDate(e.target.value)} min={today} />
+                <CampoFecha id="pur-due" className={textInputClass} value={dueDate}
+                  onChange={setDueDate} min={today} />
               </Field>
             ) : (
               <Field label="Método de pago" htmlFor="pur-method">

@@ -13,6 +13,7 @@ import {
   ViewHeader, ErrorState, StatCard, FilterChips, ReadOnlyNotice, InlineAlert
 } from '../common/DataViewShell';
 import { FormModal, Field, textInputClass } from '../common/FormModal';
+import { ymdLocal } from '../../lib/rangosFecha';
 
 type RangeId = 'month' | 'week' | 'all';
 
@@ -40,7 +41,7 @@ const RANGES: { id: RangeId; label: string }[] = [
 
 function bounds(id: RangeId): { from: string; to: string } {
   const now = new Date();
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const iso = ymdLocal;   // día local, no UTC: a las 20:00 «hoy» sigue siendo hoy
   const to = iso(now);
   if (id === 'week') return { from: iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)), to };
   if (id === 'month') return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to };

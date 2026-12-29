@@ -14,6 +14,8 @@ import {
   InlineAlert, ReadOnlyNotice
 } from '../common/DataViewShell';
 import { FormModal, Field, textInputClass } from '../common/FormModal';
+import { CampoFecha } from '../common/CampoFecha';
+import { ymdLocal } from '../../lib/rangosFecha';
 
 const PAGE_SIZE = 25;
 
@@ -155,7 +157,7 @@ export const EquipmentSupabaseView: React.FC = () => {
 
   if (q.error) return <ErrorState message={q.error} onRetry={q.reload} title="No se pudieron cargar los equipos" />;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymdLocal(new Date());   // local, no UTC: a las 20:00 «hoy» sigue siendo hoy
   const open = openIntervention();
 
   return (
@@ -372,8 +374,8 @@ export const EquipmentSupabaseView: React.FC = () => {
                 onChange={e => setForm(f => ({ ...f, serial: e.target.value }))} />
             </Field>
             <Field label="Fecha de compra" htmlFor="eq-pdate">
-              <input id="eq-pdate" type="date" className={textInputClass} value={form.purchaseDate}
-                onChange={e => setForm(f => ({ ...f, purchaseDate: e.target.value }))} />
+              <CampoFecha id="eq-pdate" className={textInputClass} value={form.purchaseDate}
+                onChange={v => setForm(f => ({ ...f, purchaseDate: v }))} />
             </Field>
             <Field label={`Costo (${symbol})`} htmlFor="eq-pcost">
               <input id="eq-pcost" type="text" inputMode="decimal" className={textInputClass}
@@ -383,8 +385,8 @@ export const EquipmentSupabaseView: React.FC = () => {
           </div>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Garantía hasta" htmlFor="eq-warr">
-              <input id="eq-warr" type="date" className={textInputClass} value={form.warranty}
-                onChange={e => setForm(f => ({ ...f, warranty: e.target.value }))} />
+              <CampoFecha id="eq-warr" className={textInputClass} value={form.warranty}
+                onChange={v => setForm(f => ({ ...f, warranty: v }))} />
             </Field>
             <Field label="Revisión cada (días)" htmlFor="eq-every"
               hint="Para reprogramar sola.">
@@ -392,8 +394,8 @@ export const EquipmentSupabaseView: React.FC = () => {
                 onChange={e => setForm(f => ({ ...f, everyDays: e.target.value }))} placeholder="90" />
             </Field>
             <Field label="Próxima revisión" htmlFor="eq-next">
-              <input id="eq-next" type="date" className={textInputClass} value={form.nextService}
-                onChange={e => setForm(f => ({ ...f, nextService: e.target.value }))} />
+              <CampoFecha id="eq-next" className={textInputClass} value={form.nextService}
+                onChange={v => setForm(f => ({ ...f, nextService: v }))} />
             </Field>
           </div>
         </FormModal>

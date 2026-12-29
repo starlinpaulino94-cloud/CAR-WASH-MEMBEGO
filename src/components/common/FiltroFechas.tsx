@@ -2,6 +2,7 @@ import React from 'react';
 import {
   SeleccionFecha, PRESETS_RAPIDOS, PRESETS_LIBRES, describirRango
 } from '../../lib/rangosFecha';
+import { CampoFecha } from './CampoFecha';
 
 /**
  * El filtro de fechas de toda pantalla administrativa.
@@ -51,29 +52,34 @@ export const FiltroFechas: React.FC<{
 
       {(valor.preset === 'fecha' || valor.preset === 'rango' || valor.preset === 'mes' || valor.preset === 'anio') && (
         <div className="flex flex-wrap items-center gap-2">
+          {/* Los campos de fecha NO se apagan con `disabled`. Las pantallas
+              pasan ahí su «cargando», y un campo apagado pierde el cursor: el
+              reporte recargaba con la primera tecla del año y el resto de lo
+              tecleado se perdía. Los atajos sí se apagan; lo que se escribe,
+              nunca. */}
           {valor.preset === 'fecha' && (
-            <input type="date" className={input} disabled={disabled}
+            <CampoFecha className={input}
               aria-label="Fecha exacta"
               value={valor.desde ?? ''}
-              onChange={e => onCambiar({ preset: 'fecha', desde: e.target.value })} />
+              onChange={v => onCambiar({ preset: 'fecha', desde: v })} />
           )}
           {valor.preset === 'rango' && (
             <>
               <label className="text-xs text-muted" htmlFor="ff-desde">Desde</label>
-              <input id="ff-desde" type="date" className={input} disabled={disabled}
+              <CampoFecha id="ff-desde" className={input}
                 value={valor.desde ?? ''}
-                onChange={e => onCambiar({ ...valor, preset: 'rango', desde: e.target.value })} />
+                onChange={v => onCambiar({ ...valor, preset: 'rango', desde: v })} />
               <label className="text-xs text-muted" htmlFor="ff-hasta">Hasta</label>
-              <input id="ff-hasta" type="date" className={input} disabled={disabled}
+              <CampoFecha id="ff-hasta" className={input}
                 value={valor.hasta ?? ''}
-                onChange={e => onCambiar({ ...valor, preset: 'rango', hasta: e.target.value })} />
+                onChange={v => onCambiar({ ...valor, preset: 'rango', hasta: v })} />
             </>
           )}
           {valor.preset === 'mes' && (
-            <input type="month" className={input} disabled={disabled}
+            <CampoFecha tipo="month" className={input}
               aria-label="Mes"
               value={valor.mes ?? ''}
-              onChange={e => onCambiar({ preset: 'mes', mes: e.target.value })} />
+              onChange={v => onCambiar({ preset: 'mes', mes: v })} />
           )}
           {valor.preset === 'anio' && (
             <select className={input} disabled={disabled} aria-label="Año"

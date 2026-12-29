@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Loader2, Printer } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useAuth } from '../../context/AuthContext';
@@ -75,13 +75,26 @@ export const SalesReportSupabaseView: React.FC = () => {
 
   const { desde, hasta } = rangoDeFechas(sel);
 
+  /**
+   * Solo cuenta la ÚLTIMA consulta lanzada.
+   *
+   * Dos cambios de filtro seguidos lanzan dos consultas, y nada garantiza que
+   * vuelvan en orden: si la primera (un rango enorme) tarda más que la segunda,
+   * llegaba después y pisaba los números. La pantalla decía un periodo y
+   * enseñaba —e imprimía— los datos de otro. Cada consulta lleva su turno y la
+   * que ya no es la última se descarta al volver.
+   */
+  const turno = useRef(0);
+
   const reload = useCallback(() => {
     if (phase !== 'ready' || !allowed) return;
+    const mio = ++turno.current;
+    const vigente = () => mio === turno.current;
     setLoading(true); setError(null);
     fetchReporteVentas(desde, hasta, filtros)
-      .then(setReport)
-      .catch(err => setError(err instanceof Error ? err.message : 'No se pudo cargar el reporte'))
-      .finally(() => setLoading(false));
+      .then(r => { if (vigente()) setReport(r); })
+      .catch(err => { if (vigente()) setError(err instanceof Error ? err.message : 'No se pudo cargar el reporte'); })
+      .finally(() => { if (vigente()) setLoading(false); });
   }, [phase, allowed, desde, hasta, filtros]);
 
   useEffect(() => { reload(); }, [reload]);
@@ -105,8 +118,12 @@ export const SalesReportSupabaseView: React.FC = () => {
     if (!conDetalle) { imprimirReporte('carta'); return; }
     if (renglones) { imprimirReporte('carta'); return; }
     setPreparando(true); setError(null);
+    const mio = turno.current;
     try {
       const r = await fetchRenglonesDelReporte(desde, hasta, filtros);
+      // Si mientras tanto cambió el periodo o un filtro, este detalle es de
+      // otro universo: no se guarda ni se imprime.
+      if (mio !== turno.current) return;
       setRenglones(r.rows);
       setRecortado(r.truncated);
     } catch (err) {
@@ -149,6 +166,31 @@ export const SalesReportSupabaseView: React.FC = () => {
       .catch(() => { setFacturas([]); setDrillTotal(0); })
       .finally(() => setDrillCargando(false));
   }, [filtros, desde, hasta]);
+
+  /**
+   * El cuadre del papel: servicios + productos contra la tarjeta «Ventas».
+   *
+   * Los renglones valen cantidad × precio − descuento del renglón; la factura
+   * puede llevar además ITBIS sumado encima y descuentos generales. Cuando la
+   * empresa vende con el impuesto incluido ambas cifras son iguales, y cuando
+   * no, difieren. En vez de afirmar una de las dos cosas, se calcula.
+   */
+  const cuadre = useMemo(() => {
+    if (!report) return null;
+    const servicios = report.por_servicio.reduce((a, x) => a + x.sales_cents, 0);
+    const productos = report.por_producto.reduce((a, x) => a + x.sales_cents, 0);
+    return { servicios, productos, renglones: servicios + productos,
+             diferencia: report.kpis.ventas_cents - (servicios + productos) };
+  }, [report]);
+
+  /**
+   * Si los importes de los renglones llevan o no el ITBIS dentro. Depende de
+   * cómo vende la empresa: con el impuesto incluido en el precio, el renglón ya
+   * lo trae; con el impuesto sumado aparte, el renglón es la base y el ITBIS va
+   * encima, en la factura. El papel tiene que decir cuál de las dos, porque
+   * quien lo lee va a sumar o a restar el 18 % según lo que crea.
+   */
+  const itbisIncluido = company?.prices_include_tax ?? false;
 
   const cajeros: OpcionSelect[] = useMemo(
     () => team.filter(p => p.role && ROLES_MOSTRADOR.includes(p.role)).map(p => ({ id: p.id, label: p.full_name })), [team]);
@@ -199,6 +241,8 @@ export const SalesReportSupabaseView: React.FC = () => {
     L.push(`Anulado;${m(report.kpis.anulado_cents)};${report.kpis.anuladas} facturas`);
     L.push('', 'POR SERVICIO;Cant.;Importe');
     report.por_servicio.forEach(s => L.push(`${s.name};${s.qty};${m(s.sales_cents)}`));
+    L.push('', 'POR PRODUCTO;Cant.;Importe');
+    report.por_producto.forEach(s => L.push(`${s.name};${s.qty};${m(s.sales_cents)}`));
     L.push('', 'POR MÉTODO;Importe');
     report.por_metodo.forEach(x => L.push(`${etiquetaMetodo(x.method)};${m(x.amount_cents)}`));
     L.push('', 'POR CAJERO;Facturas;Importe');
@@ -377,6 +421,32 @@ export const SalesReportSupabaseView: React.FC = () => {
           <table><thead><tr><th>Servicio</th><th className="num">Cant.</th><th className="num">Importe</th></tr></thead>
             <tbody>{report.por_servicio.map(s => (
               <tr key={s.name}><td>{s.name}</td><td className="num">{s.qty}</td><td className="num">{money(s.sales_cents)}</td></tr>))}</tbody></table>
+          {/* Los productos se veían en pantalla pero NO salían en el papel: el
+              resumen impreso sumaba menos que la tarjeta «Ventas» y que su
+              propio detalle, que sí los trae. */}
+          {report.por_producto.length > 0 && (
+            <>
+              <h3>Ventas por producto</h3>
+              <table><thead><tr><th>Producto</th><th className="num">Cant.</th><th className="num">Importe</th></tr></thead>
+                <tbody>{report.por_producto.map(s => (
+                  <tr key={s.product_id ?? s.name}><td>{s.name}</td><td className="num">{s.qty}</td><td className="num">{money(s.sales_cents)}</td></tr>))}</tbody></table>
+            </>
+          )}
+          {cuadre && (
+            <p className="pr-nota">
+              Servicios {money(cuadre.servicios)} + productos {money(cuadre.productos)} = {money(cuadre.renglones)}.
+              {cuadre.diferencia === 0
+                ? ' Coincide con la tarjeta «Ventas».'
+                : ` La tarjeta «Ventas» marca ${money(report.kpis.ventas_cents)}: la diferencia de ${money(cuadre.diferencia)} son impuestos y descuentos aplicados a la factura completa, no a un renglón.`}
+            </p>
+          )}
+          {(filtros.service_id || filtros.service_category) && (
+            <p className="pr-nota">
+              Filtrado por servicio o categoría: entran las FACTURAS que lo contienen, con todos
+              sus renglones. Por eso pueden aparecer otros servicios y productos vendidos en esas
+              mismas facturas.
+            </p>
+          )}
           <h3>Cobros por método</h3>
           <table><thead><tr><th>Método</th><th className="num">Importe</th></tr></thead>
             <tbody>{report.por_metodo.map(x => (
@@ -391,15 +461,18 @@ export const SalesReportSupabaseView: React.FC = () => {
           {conDetalle && renglones && (
             <>
               <h3>Detalle de cada venta</h3>
-              {/* Sin esta línea, quien sume la columna de importes y la compare
-                  con la tarjeta «Ventas» de arriba va a encontrar una
-                  diferencia y pensar que el reporte está mal. Son los mismos
-                  importes que «Ventas por servicio»: base gravable, sin ITBIS.
-                  Un reporte que invita a una resta equivocada no está
-                  terminado. */}
+              {/* Antes decía aquí, siempre, «base sin ITBIS; la tarjeta Ventas
+                  incluye el impuesto, por eso suma más». Con el impuesto
+                  incluido en el precio eso era falso y contradecía al propio
+                  papel. Ahora se dice lo que corresponde a cómo vende la
+                  empresa, y la relación entre ambas cifras la da el cuadre de
+                  arriba, calculado. */}
               <p className="pr-nota">
-                Los importes son los mismos de «Ventas por servicio»: base sin ITBIS. La tarjeta
-                «Ventas» de arriba incluye el impuesto, por eso suma más.
+                Los importes son los mismos de «Ventas por servicio» y «Ventas por producto»:
+                cantidad × precio, menos el descuento del renglón.
+                {itbisIncluido
+                  ? ' Ya llevan el ITBIS dentro: la empresa vende con el impuesto incluido en el precio.'
+                  : ' Van sin ITBIS: el impuesto se suma aparte, en la factura.'}
               </p>
               {recortado && (
                 <p className="pr-nota">
@@ -425,7 +498,9 @@ export const SalesReportSupabaseView: React.FC = () => {
                     {g.filas.map((r, i) => (
                       <tr key={`${r.invoice_id}-${i}`}>
                         <td>{new Date(r.created_at).toLocaleString('es-DO', {
-                          day: '2-digit', month: '2-digit', year: '2-digit',
+                          // El año completo: «11/09/26» es justo la forma
+                          // de escribir que confunde 2026 con el año 26.
+                          day: '2-digit', month: '2-digit', year: 'numeric',
                           hour: '2-digit', minute: '2-digit'
                         })}</td>
                         <td>{r.invoice_number}</td>

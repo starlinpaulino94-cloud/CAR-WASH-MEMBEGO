@@ -21,6 +21,7 @@ import { can } from '../../lib/auth';
 import { useCategoriasServicio } from '../../hooks/useCategoriasServicio';
 import { agruparPorCategoria } from '../../lib/filtroServicios';
 import { OpcionesAgrupadas } from '../common/FiltroCategoriaServicio';
+import { CampoFecha } from '../common/CampoFecha';
 
 const KINDS: { id: PromotionKind; label: string }[] = [
   { id: 'porcentaje', label: 'Porcentaje' },
@@ -381,12 +382,12 @@ export const PromotionsSupabaseView: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Desde" htmlFor="promo-from">
-              <input id="promo-from" type="date" className={textInputClass} value={form.startsOn}
-                onChange={e => setForm(f => ({ ...f, startsOn: e.target.value }))} />
+              <CampoFecha id="promo-from" className={textInputClass} value={form.startsOn}
+                onChange={v => setForm(f => ({ ...f, startsOn: v }))} />
             </Field>
             <Field label="Hasta" htmlFor="promo-to">
-              <input id="promo-to" type="date" className={textInputClass} value={form.endsOn}
-                onChange={e => setForm(f => ({ ...f, endsOn: e.target.value }))} />
+              <CampoFecha id="promo-to" className={textInputClass} value={form.endsOn}
+                onChange={v => setForm(f => ({ ...f, endsOn: v }))} />
             </Field>
           </div>
 
