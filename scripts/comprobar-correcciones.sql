@@ -11,7 +11,7 @@
 -- conoce la variable que arregló el filtro «Activas», y si las funciones del
 -- canje son `security definer` —lo único que permite al cajero anotarlo—.
 --
--- Solo lee. Pegar en Supabase → SQL Editor. Las cuatro filas deben decir «OK».
+-- Solo lee. Pegar en Supabase → SQL Editor. Las cinco filas deben decir «OK».
 -- ════════════════════════════════════════════════════════════════════
 select
   'Órdenes, Kardex, Calidad y Caja' as que_se_arregla,
@@ -32,6 +32,12 @@ select 'El cajero puede anotar el canje',
   case when (select bool_and(prosecdef) from pg_proc
               where proname in ('record_membego_redemption','record_membego_reversal'))
        then 'OK' else 'FALTA: la migración 20260912130000 no llegó' end
+
+union all
+select 'Rentabilidad no resta dos veces lo anulado',
+  case when exists (select 1 from pg_proc
+                     where proname = 'profit_report' and prosrc ilike '%credits_invoice_id%')
+       then 'OK' else 'FALTA: la migración 20261229120000 no llegó' end
 
 union all
 select 'Servicios que puede pagar una membresía',

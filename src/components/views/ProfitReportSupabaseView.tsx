@@ -139,7 +139,7 @@ export const ProfitReportSupabaseView: React.FC = () => {
   const cascada = r ? [
     { id: 'v', label: 'Ingresos por ventas', valor: r.ventas_cents, s: '', fuerte: false },
     { id: 'd', label: 'Descuentos', valor: -r.descuentos_cents, s: '−', fuerte: false },
-    { id: 'nc', label: 'Notas de crédito', valor: -r.notas_credito_cents, s: '−', fuerte: false },
+    { id: 'nc', label: 'Notas de crédito parciales', valor: -r.notas_credito_cents, s: '−', fuerte: false },
     { id: 'in', label: 'Ingreso neto', valor: r.ingreso_neto_cents, s: '=', fuerte: true },
     { id: 'i', label: 'Costo de insumos consumidos', valor: -r.insumos_cents, s: '−', fuerte: false },
     { id: 'co', label: 'Comisiones directas', valor: -r.comisiones_cents, s: '−', fuerte: false },
@@ -238,7 +238,11 @@ export const ProfitReportSupabaseView: React.FC = () => {
       </section>
 
       <HelpNote summary="Cómo se calcula cada línea">
-        Ingreso neto = ventas − descuentos − notas de crédito. Margen de
+        Ingreso neto = ventas − descuentos − notas de crédito parciales. Una
+        factura anulada no cuenta como venta, así que su nota de crédito no se
+        resta otra vez; solo se restan las devoluciones parciales de facturas
+        que siguen vigentes, y por el mismo importe con que entraron en las
+        ventas, no por el total de la nota. Margen de
         contribución = ingreso neto − insumos con receta − comisiones directas.
         Resultado operativo estimado = margen de contribución − gastos
         registrados − nómina del periodo (prorrateada por días, y SIN sus
