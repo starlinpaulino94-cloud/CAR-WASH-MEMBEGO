@@ -1148,6 +1148,33 @@ check('en «solo cantidades» el detalle NO sale',
 check('pero el resumen por servicio sigue ahí',
   papelCorto.includes('Ventas por servicio'));
 
+// La misma nota, con la empresa vendiendo con el ITBIS DENTRO del precio.
+//
+// El papel decía «sin ITBIS» siempre, vendiera la empresa como vendiera. Con el
+// impuesto incluido era falso, y quien cuadraba el reporte le sumaba un 18 %
+// que ya estaba dentro. La comprobación de arriba sola no lo habría visto: en
+// este ensayo el impuesto va aparte, que es justo el caso en que la frase
+// fija acertaba.
+sql('update companies set prices_include_tax = true');
+await page.reload();
+await page.waitForTimeout(2500);
+await go(page, /^Reportes/, /^Ventas/);
+await page.waitForTimeout(2500);
+await page.evaluate(() => { window.print = () => {}; });
+await page.getByRole('button', { name: /^Imprimir/ }).click();
+await page.waitForTimeout(3500);
+
+const papelIncluido = await page.locator('.print-report').innerText();
+check('con el ITBIS incluido en el precio, el papel NO dice que van sin ITBIS',
+  papelIncluido.includes('Detalle de cada venta') && !papelIncluido.includes('sin ITBIS'));
+check('y dice que el impuesto ya va dentro del importe',
+  papelIncluido.includes('Ya llevan el ITBIS dentro'));
+
+// Se deja como estaba: lo que sigue se escribió con el impuesto aparte.
+sql('update companies set prices_include_tax = false');
+await page.reload();
+await page.waitForTimeout(2500);
+
 // =========================================================================
 console.log('\n[17] Cierre de caja: el detalle detrás del descuadre');
 // =========================================================================

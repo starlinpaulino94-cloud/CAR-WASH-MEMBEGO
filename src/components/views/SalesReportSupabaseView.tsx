@@ -183,6 +183,15 @@ export const SalesReportSupabaseView: React.FC = () => {
              diferencia: report.kpis.ventas_cents - (servicios + productos) };
   }, [report]);
 
+  /**
+   * Si los importes de los renglones llevan o no el ITBIS dentro. Depende de
+   * cómo vende la empresa: con el impuesto incluido en el precio, el renglón ya
+   * lo trae; con el impuesto sumado aparte, el renglón es la base y el ITBIS va
+   * encima, en la factura. El papel tiene que decir cuál de las dos, porque
+   * quien lo lee va a sumar o a restar el 18 % según lo que crea.
+   */
+  const itbisIncluido = company?.prices_include_tax ?? false;
+
   const cajeros: OpcionSelect[] = useMemo(
     () => team.filter(p => p.role && ROLES_MOSTRADOR.includes(p.role)).map(p => ({ id: p.id, label: p.full_name })), [team]);
   const lavadores: OpcionSelect[] = useMemo(
@@ -452,13 +461,18 @@ export const SalesReportSupabaseView: React.FC = () => {
           {conDetalle && renglones && (
             <>
               <h3>Detalle de cada venta</h3>
-              {/* Antes decía aquí que la tarjeta «Ventas» incluye el ITBIS «y
-                  por eso suma más». Con el impuesto incluido en el precio no
-                  suma más, y la nota contradecía al propio papel. La relación
-                  entre ambas cifras ya la da el cuadre de arriba, calculado. */}
+              {/* Antes decía aquí, siempre, «base sin ITBIS; la tarjeta Ventas
+                  incluye el impuesto, por eso suma más». Con el impuesto
+                  incluido en el precio eso era falso y contradecía al propio
+                  papel. Ahora se dice lo que corresponde a cómo vende la
+                  empresa, y la relación entre ambas cifras la da el cuadre de
+                  arriba, calculado. */}
               <p className="pr-nota">
                 Los importes son los mismos de «Ventas por servicio» y «Ventas por producto»:
                 cantidad × precio, menos el descuento del renglón.
+                {itbisIncluido
+                  ? ' Ya llevan el ITBIS dentro: la empresa vende con el impuesto incluido en el precio.'
+                  : ' Van sin ITBIS: el impuesto se suma aparte, en la factura.'}
               </p>
               {recortado && (
                 <p className="pr-nota">
