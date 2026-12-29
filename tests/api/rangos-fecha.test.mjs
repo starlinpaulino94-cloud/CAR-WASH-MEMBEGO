@@ -206,3 +206,93 @@ test('el resultado no depende del huso del equipo donde se abre la pantalla', ()
     if (antes === undefined) delete process.env.TZ; else process.env.TZ = antes
   }
 })
+
+// ---------------------------------------------------------------------------
+// Fechas sin hora: se muestran y se exportan tal cual
+// ---------------------------------------------------------------------------
+// La base guarda la fecha de un gasto como un día de calendario («2026-12-01»).
+// `new Date('2026-12-01')` lo lee como medianoche en UTC, que en República
+// Dominicana son las 8 p. m. del día anterior: Gastos, Proveedores, Productos,
+// Rentabilidad, Membego y los CSV enseñaban el 30 de noviembre.
+
+const { formatoFecha } = await import('../../src/lib/rangosFecha.ts')
+/** Corre `fn` con el proceso en cada huso, y lo deja como estaba. */
+const enCadaHuso = (husos, fn) => {
+  const antes = process.env.TZ
+  try {
+    for (const tz of husos) { process.env.TZ = tz; fn(tz) }
+  } finally {
+    if (antes === undefined) delete process.env.TZ; else process.env.TZ = antes
+  }
+}
+const HUSOS = ['America/Santo_Domingo', 'UTC', 'Asia/Tokyo', 'America/Los_Angeles', 'Pacific/Kiritimati']
+
+test('el fallo que se corrige: en hora dominicana el día 1 se leía como día 30', () => {
+  enCadaHuso(['America/Santo_Domingo'], () => {
+    assert.equal(new Date('2026-12-01').toLocaleDateString('es-DO'), '30/11/2026')
+  })
+})
+
+test('un gasto del día 1 se muestra como día 1, en cualquier huso', () => {
+  enCadaHuso(HUSOS, tz => {
+    assert.equal(formatoFecha('2026-12-01'), '1/12/2026', tz)
+    assert.equal(formatoFecha('2026-01-01'), '1/1/2026', tz)     // ni se va al año anterior
+    assert.equal(formatoFecha('2024-02-29'), '29/2/2024', tz)    // ni pierde el bisiesto
+    assert.equal(formatoFecha('2026-12-31'), '31/12/2026', tz)
+  })
+})
+
+test('respeta el formato que pide cada pantalla', () => {
+  enCadaHuso(HUSOS, tz => {
+    assert.equal(formatoFecha('2026-12-01', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+      '01/12/2026', tz)
+    assert.match(formatoFecha('2026-12-01', { day: '2-digit', month: 'short' }), /^01[ -]dic/, tz)
+  })
+})
+
+test('un instante con hora se sigue pasando al huso del equipo', () => {
+  enCadaHuso(['America/Santo_Domingo'], () => {
+    // Las 2:30 a. m. UTC del día 1 son las 10:30 p. m. del 30 en Santo Domingo.
+    assert.equal(formatoFecha('2026-12-01T02:30:00+00:00'), '30/11/2026')
+    assert.equal(formatoFecha('2026-12-01T15:30:00+00:00'), '1/12/2026')
+  })
+})
+
+test('vacío o ilegible no rompe: devuelve cadena vacía', () => {
+  assert.equal(formatoFecha(null), '')
+  assert.equal(formatoFecha(undefined), '')
+  assert.equal(formatoFecha(''), '')
+  assert.equal(formatoFecha('no es una fecha'), '')
+})
+
+// Los CSV y las pantallas no se pueden importar aquí (arrastran el cliente de
+// Supabase, que solo existe en el navegador), así que se vigila el código: la
+// prueba de navegador `admin-views` comprueba el resultado en Gastos.
+const { readFileSync, readdirSync, statSync } = await import('node:fs')
+const { join } = await import('node:path')
+const RAIZ = new URL('../../src/', import.meta.url).pathname
+const fuentes = (dir) => readdirSync(dir).flatMap(n => {
+  const ruta = join(dir, n)
+  return statSync(ruta).isDirectory() ? fuentes(ruta) : /\.tsx?$/.test(n) ? [ruta] : []
+})
+
+// Las columnas `date` de la base (sin hora), más las que las funciones devuelven
+// con otro nombre.
+const SIN_HORA = ['earned_on', 'expense_date', 'purchase_date', 'due_date', 'due_on', 'issued_on',
+  'starts_on', 'ends_on', 'valid_from', 'valid_until', 'authorized_until', 'period_from', 'period_to',
+  'next_service_at', 'last_service_at', 'warranty_until', 'ultima_compra']
+
+test('ninguna pantalla lee una fecha sin hora con new Date(…) a secas', () => {
+  const patron = new RegExp(`new Date\\(\\s*[\\w.?]*\\b(${SIN_HORA.join('|')})\\s*\\)`)
+  const culpables = fuentes(RAIZ).flatMap(ruta =>
+    readFileSync(ruta, 'utf8').split('\n')
+      .map((linea, i) => patron.test(linea) ? `${ruta.slice(RAIZ.length)}:${i + 1}` : null)
+      .filter(Boolean))
+  assert.deepEqual(culpables, [], 'usar formatoFecha() de src/lib/rangosFecha.ts')
+})
+
+test('los CSV formatean sus fechas con el mismo ayudante', () => {
+  const src = readFileSync(join(RAIZ, 'lib/exportSpecs.ts'), 'utf8')
+  assert.match(src, /const date = \(iso[^)]*\): string => formatoFecha\(iso\);/)
+  assert.doesNotMatch(src, /toLocaleDateString/)
+})

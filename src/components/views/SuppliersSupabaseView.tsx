@@ -21,6 +21,7 @@ import { PanelDetalle } from '../common/PanelDetalle';
 import { TablaDatos } from '../common/TablaDatos';
 import { ReporteImprimible, BotonImprimir } from '../common/ReporteImprimible';
 import { fetchFichaProveedor, FichaProveedor } from '../../data/reportsRepository';
+import { formatoFecha } from '../../lib/rangosFecha';
 
 const PAGE_SIZE = 25;
 
@@ -259,7 +260,7 @@ export const SuppliersSupabaseView: React.FC = () => {
                 ['Saldo pendiente', formatCents(ficha.saldo_cents, symbol), ficha.saldo_cents > 0 ? 'text-warning' : 'text-strong'],
                 ['Vencido', formatCents(ficha.vencido_cents, symbol), ficha.vencido_cents > 0 ? 'text-danger' : 'text-strong'],
                 ['Compras', String(ficha.compras_total), 'text-strong'],
-                ['Última compra', ficha.ultima_compra ? new Date(ficha.ultima_compra).toLocaleDateString('es-DO') : '—', 'text-strong']
+                ['Última compra', ficha.ultima_compra ? formatoFecha(ficha.ultima_compra) : '—', 'text-strong']
               ].map(([l, v, c]) => (
                 <div key={l} className="bg-canvas border border-line rounded-xl p-3">
                   <div className="text-xs text-muted">{l}</div>
@@ -286,14 +287,14 @@ export const SuppliersSupabaseView: React.FC = () => {
               <h3 className="text-sm font-bold text-strong">Historial de compras</h3>
               <TablaDatos
                 columnas={[
-                  { id: 'f', label: 'Fecha', render: (c: FichaProveedor['compras'][number]) => new Date(c.purchase_date).toLocaleDateString('es-DO') },
+                  { id: 'f', label: 'Fecha', render: (c: FichaProveedor['compras'][number]) => formatoFecha(c.purchase_date) },
                   { id: 'ref', label: 'Ref.', ocultarEnMovil: true, render: c => c.invoice_ref ?? '—' },
                   { id: 'tot', label: 'Total', numerica: true, render: c => formatCents(c.total_cents, symbol) },
                   { id: 'saldo', label: 'Saldo', numerica: true, render: c => {
                     const s2 = c.total_cents - c.paid_cents;
                     return s2 > 0 ? <span className={c.vencida ? 'text-danger font-bold' : 'text-warning'}>{formatCents(s2, symbol)}</span> : <span className="text-success">Pagada</span>;
                   } },
-                  { id: 'venc', label: 'Vence', ocultarEnMovil: true, render: c => c.due_date ? new Date(c.due_date).toLocaleDateString('es-DO') : '—' }
+                  { id: 'venc', label: 'Vence', ocultarEnMovil: true, render: c => c.due_date ? formatoFecha(c.due_date) : '—' }
                 ]}
                 filas={ficha.compras} clave={c => c.id}
                 vacio="Sin compras registradas." etiqueta="Historial de compras" />
@@ -303,7 +304,7 @@ export const SuppliersSupabaseView: React.FC = () => {
             <ReporteImprimible
               empresa={company?.trade_name}
               titulo={`Estado de cuenta · ${fichaSup?.name ?? ''}`}
-              periodo={ficha.ultima_compra ? `Última compra: ${new Date(ficha.ultima_compra).toLocaleDateString('es-DO')}` : 'Sin compras'}
+              periodo={ficha.ultima_compra ? `Última compra: ${formatoFecha(ficha.ultima_compra)}` : 'Sin compras'}
               filtros={[
                 `Total comprado: ${formatCents(ficha.total_comprado_cents, symbol)}`,
                 `Saldo pendiente: ${formatCents(ficha.saldo_cents, symbol)}`,
@@ -317,7 +318,7 @@ export const SuppliersSupabaseView: React.FC = () => {
                 <tbody>
                   {ficha.compras.map(c => (
                     <tr key={c.id}>
-                      <td>{new Date(c.purchase_date).toLocaleDateString('es-DO')}</td>
+                      <td>{formatoFecha(c.purchase_date)}</td>
                       <td>{c.invoice_ref ?? '—'}</td>
                       <td className="num">{formatCents(c.total_cents, symbol)}</td>
                       <td className="num">{formatCents(c.paid_cents, symbol)}</td>

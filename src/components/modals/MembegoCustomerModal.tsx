@@ -3,6 +3,7 @@ import { Button } from '../ui/button';
 import { X, Loader2, BadgeCheck, Gift, AlertCircle } from 'lucide-react';
 import { formatCents } from '../../lib/money';
 import { CustomerMembego } from '../../data/adminRepository';
+import { formatoFecha } from '../../lib/rangosFecha';
 
 /**
  * Ficha de beneficios de Membego de un cliente: membresías y promociones.
@@ -98,7 +99,7 @@ export const MembegoCustomerModal: React.FC<{
                   <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
                     {m.tier && <span>Nivel {m.tier}</span>}
                     <span>{m.is_paid ? 'De pago' : 'Gratuita'}</span>
-                    {m.valid_until && <span>Vence {new Date(m.valid_until).toLocaleDateString('es-DO')}</span>}
+                    {m.valid_until && <span>Vence {formatoFecha(m.valid_until)}</span>}
                   </div>
                 </div>
               ))}
@@ -124,7 +125,7 @@ export const MembegoCustomerModal: React.FC<{
                     </span>
                     {p.code && <span className="font-mono">{p.code}</span>}
                     {p.value_cents > 0 && <span>{formatCents(p.value_cents, symbol)}</span>}
-                    {p.expires_at && <span>Vence {new Date(p.expires_at).toLocaleDateString('es-DO')}</span>}
+                    {p.expires_at && <span>Vence {formatoFecha(p.expires_at)}</span>}
                   </div>
                 </div>
               ))}

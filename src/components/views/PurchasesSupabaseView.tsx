@@ -17,7 +17,7 @@ import { FormModal, Field, textInputClass } from '../common/FormModal';
 import { RejillaKpi } from '../common/RejillaKpi';
 import { fetchResumenCompras, ResumenCompras } from '../../data/reportsRepository';
 import { CampoFecha } from '../common/CampoFecha';
-import { ymdLocal } from '../../lib/rangosFecha';
+import { ymdLocal, formatoFecha } from '../../lib/rangosFecha';
 
 const PAGE_SIZE = 25;
 
@@ -242,7 +242,7 @@ export const PurchasesSupabaseView: React.FC = () => {
                   return (
                     <TableRow key={p.id} className="hover:bg-surface-2/40">
                       <TableCell className="p-3 text-muted whitespace-nowrap">
-                        {new Date(p.purchase_date + 'T00:00:00').toLocaleDateString('es-DO', { day: '2-digit', month: 'short' })}
+                        {formatoFecha(p.purchase_date, { day: '2-digit', month: 'short' })}
                       </TableCell>
                       <TableCell className="p-3">
                         <div className="font-bold text-strong">{p.suppliers?.name ?? '—'}</div>
@@ -258,7 +258,7 @@ export const PurchasesSupabaseView: React.FC = () => {
                       </TableCell>
                       <TableCell className="p-3 text-muted whitespace-nowrap">
                         {p.due_date
-                          ? new Date(p.due_date + 'T00:00:00').toLocaleDateString('es-DO', { day: '2-digit', month: 'short' })
+                          ? formatoFecha(p.due_date, { day: '2-digit', month: 'short' })
                           : '—'}
                       </TableCell>
                       <TableCell className="p-3">
@@ -383,7 +383,7 @@ export const PurchasesSupabaseView: React.FC = () => {
             <strong className="text-warning tabular-nums">
               {formatCents(paying.total_cents - paying.paid_cents, symbol)}
             </strong>
-            {paying.due_date && <> · vence el {new Date(paying.due_date + 'T00:00:00').toLocaleDateString('es-DO')}</>}
+            {paying.due_date && <> · vence el {formatoFecha(paying.due_date)}</>}
           </p>
           <div className="grid grid-cols-2 gap-3">
             <Field label={`Monto del abono (${symbol}) *`} htmlFor="pay-amount">

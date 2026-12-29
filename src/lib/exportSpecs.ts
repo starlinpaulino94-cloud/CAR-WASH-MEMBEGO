@@ -1,6 +1,7 @@
 import { CsvColumn } from './csv';
 import { fetchAllRows } from '../data/importExportRepository';
 import { fetchCategoriasServicio } from '../data/adminRepository';
+import { formatoFecha } from './rangosFecha';
 
 /**
  * Qué se exporta de cada módulo, y cómo se escribe.
@@ -22,8 +23,9 @@ import { fetchCategoriasServicio } from '../data/adminRepository';
 const money = (cents: number | null | undefined): string =>
   cents == null ? '' : (cents / 100).toFixed(2);
 
-const date = (iso: string | null | undefined): string =>
-  !iso ? '' : new Date(iso).toLocaleDateString('es-DO');
+/** Sirve para instantes (`created_at`) y para días sin hora (`expense_date`):
+ *  estos últimos se exportan tal cual, sin correrse al día anterior. */
+const date = (iso: string | null | undefined): string => formatoFecha(iso);
 
 const dateTime = (iso: string | null | undefined): string =>
   !iso ? '' : new Date(iso).toLocaleString('es-DO');

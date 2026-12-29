@@ -193,6 +193,37 @@ export function rangoDeFechas(sel: SeleccionFecha, hoy: Date = new Date()): Rang
   }
 }
 
+const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Una fecha para mostrar o exportar, sin que se corra un día.
+ *
+ * La base guarda dos cosas distintas y las dos llegan como texto:
+ *
+ *   · un DÍA de calendario («2026-12-01»: la fecha de un gasto, un vencimiento).
+ *     No tiene hora ni huso. `new Date('2026-12-01')` lo lee como medianoche en
+ *     UTC, que en República Dominicana son las 8 p. m. del 30 de noviembre: la
+ *     pantalla enseñaba el día anterior. Aquí se muestra tal cual, sin pasarlo
+ *     por ningún huso.
+ *   · un INSTANTE («2026-12-01T15:30:00+00:00»: cuándo se creó algo). Ese sí se
+ *     convierte al huso del equipo, como siempre.
+ *
+ * Vacío o ilegible devuelve cadena vacía; quien llama pone su raya si la quiere.
+ */
+export function formatoFecha(
+  valor: string | null | undefined,
+  opciones: Intl.DateTimeFormatOptions = {}
+): string {
+  if (!valor) return '';
+  const dia = SOLO_FECHA.exec(valor.trim());
+  if (dia) {
+    const fecha = new Date(Date.UTC(Number(dia[1]), Number(dia[2]) - 1, Number(dia[3])));
+    return fecha.toLocaleDateString('es-DO', { ...opciones, timeZone: 'UTC' });
+  }
+  const instante = new Date(valor);
+  return Number.isNaN(instante.getTime()) ? '' : instante.toLocaleDateString('es-DO', opciones);
+}
+
 const DMA = (iso: string): string => {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;

@@ -13,7 +13,7 @@ import { TablaDatos } from '../common/TablaDatos';
 import { ReporteImprimible, imprimirReporte } from '../common/ReporteImprimible';
 import { Button } from '../ui/button';
 import { Loader2, Printer } from 'lucide-react';
-import { SeleccionFecha, rangoDeFechas, describirRango } from '../../lib/rangosFecha';
+import { SeleccionFecha, rangoDeFechas, describirRango, formatoFecha } from '../../lib/rangosFecha';
 
 /**
  * Rentabilidad: el estado de resultados estimado, en cascada y honesto.
@@ -353,7 +353,7 @@ export const ProfitReportSupabaseView: React.FC = () => {
                         <tbody>
                           {d.comisiones.map((c, i) => (
                             <tr key={`c${i}`}>
-                              <td>{new Date(c.earned_on).toLocaleDateString('es-DO')}</td>
+                              <td>{formatoFecha(c.earned_on)}</td>
                               <td>{c.order_number ?? '—'}</td>
                               <td>{c.lavador ?? '—'}{c.is_paid ? '' : ' (sin pagar)'}</td>
                               <td className="num">{money(c.amount_cents)}</td>

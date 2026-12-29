@@ -2,6 +2,7 @@ import React from 'react';
 import { Loader2, AlertCircle, BadgeCheck } from 'lucide-react';
 import { normalizePlate, type FichaMembego } from '../../data/customersRepository';
 import { DiagnosticoMembego } from './DiagnosticoMembego';
+import { formatoFecha } from '../../lib/rangosFecha';
 
 /**
  * Lo que Membego sabe del cliente, en un sitio y con un solo criterio.
@@ -106,7 +107,7 @@ export const PanelFichaMembego: React.FC<Props> = ({
               </EtiquetaMembego>
               {m.expiresAt && (
                 <EtiquetaMembego>
-                  Vence {new Date(m.expiresAt).toLocaleDateString('es-DO',
+                  Vence {formatoFecha(m.expiresAt,
                     { day: '2-digit', month: 'short', year: 'numeric' })}
                 </EtiquetaMembego>
               )}
