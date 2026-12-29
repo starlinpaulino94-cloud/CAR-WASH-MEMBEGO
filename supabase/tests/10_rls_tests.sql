@@ -33,6 +33,14 @@ returns text language sql stable as $$
   select v from test.vars where k = p_k;
 $$;
 
+-- «Hoy» para las pruebas es el día del NEGOCIO (hora dominicana), no el del
+-- servidor. De 8 p. m. a medianoche no coinciden, y una prueba que comparase
+-- contra `current_date` fallaría justo a esas horas.
+create or replace function test.hoy()
+returns date language sql stable as $$
+  select app.hoy_del_negocio(test.var('c_a')::uuid);
+$$;
+
 create or replace function test.check(p_name text, p_condition boolean, p_detail text default '')
 returns void language plpgsql as $$
 begin

@@ -168,7 +168,7 @@ select test.check('sin rangos NCF vigentes, fiscal_status.ready es false',
 -- Cargar un rango vigente → ready=true e incluye el tipo.
 set role postgres;
 insert into public.ncf_sequences (company_id, ncf_type, range_start, range_end, next_value, authorized_until)
-  values (test.var('c_a')::uuid, 'B02', 1, 50, 1, current_date + 30);
+  values (test.var('c_a')::uuid, 'B02', 1, 50, 1, test.hoy() + 30);
 select set_config('request.jwt.claim.sub', test.var('u_cashier_a'), false);
 set role authenticated;
 
@@ -189,7 +189,7 @@ select test.check('un rango agotado no cuenta como disponible',
 
 -- Rango vencido (authorized_until en el pasado) → ready=false.
 set role postgres;
-update public.ncf_sequences set next_value = 1, authorized_until = current_date - 1
+update public.ncf_sequences set next_value = 1, authorized_until = test.hoy() - 1
   where company_id = test.var('c_a')::uuid and is_active;
 select set_config('request.jwt.claim.sub', test.var('u_cashier_a'), false);
 set role authenticated;

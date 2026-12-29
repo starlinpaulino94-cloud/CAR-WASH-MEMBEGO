@@ -107,7 +107,7 @@ select test.check('el control de calidad quedó en la bitácora',
 -- ---- Índice de retrabajos: 1 de 2 revisiones del lavador fue rechazo.
 select test.check('el índice de retrabajos cuenta los rechazos por lavador',
   (select (e ->> 'rejected')::int = 1 and (e ->> 'reviews')::int = 2
-     from jsonb_array_elements(public.qc_rework_index(current_date, current_date)) e
+     from jsonb_array_elements(public.qc_rework_index(test.hoy(), test.hoy())) e
     where (e ->> 'profile_id') = test.var('u_cashier_a')));
 
 -- ---- No se revisa una orden que no está en calidad.

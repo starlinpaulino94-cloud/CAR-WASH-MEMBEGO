@@ -11,14 +11,14 @@ with e as (
     (company_id, branch_id, code, name, category, brand, serial_number,
      purchase_date, purchase_cents, warranty_until, service_every_days, next_service_at)
   values (test.var('c_a')::uuid, test.var('b_a')::uuid, 'HID-01', 'Hidrolavadora 3000 PSI',
-          'Lavado', 'Karcher', 'SN-9911', current_date - 200, 4500000,
-          current_date + 165, 90, current_date + 10)
+          'Lavado', 'Karcher', 'SN-9911', test.hoy() - 200, 4500000,
+          test.hoy() + 165, 90, test.hoy() + 10)
   returning id
 )
 select test.set_var('equip', (select id::text from e));
 
 select test.check('el equipo queda con su serie, garantía y próxima revisión',
-  (select serial_number = 'SN-9911' and next_service_at = current_date + 10
+  (select serial_number = 'SN-9911' and next_service_at = test.hoy() + 10
           and status = 'operativo'
      from public.equipment where id = test.var('equip')::uuid));
 
@@ -70,7 +70,7 @@ select test.check('el costo se acumula en el equipo',
   (select maintenance_cents = 185000 from public.equipment where id = test.var('equip')::uuid));
 
 select test.check('la próxima revisión se reprograma con la periodicidad',
-  (select next_service_at = current_date + 90 and last_service_at = current_date
+  (select next_service_at = test.hoy() + 90 and last_service_at = test.hoy()
      from public.equipment where id = test.var('equip')::uuid));
 
 select test.check('la intervención queda cerrada con su salida y resolución',

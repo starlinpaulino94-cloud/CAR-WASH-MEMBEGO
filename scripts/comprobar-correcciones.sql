@@ -11,7 +11,7 @@
 -- conoce la variable que arregló el filtro «Activas», y si las funciones del
 -- canje son `security definer` —lo único que permite al cajero anotarlo—.
 --
--- Solo lee. Pegar en Supabase → SQL Editor. Las cuatro filas deben decir «OK».
+-- Solo lee. Pegar en Supabase → SQL Editor. Las seis filas deben decir «OK».
 -- ════════════════════════════════════════════════════════════════════
 select
   'Órdenes, Kardex, Calidad y Caja' as que_se_arregla,
@@ -32,6 +32,22 @@ select 'El cajero puede anotar el canje',
   case when (select bool_and(prosecdef) from pg_proc
               where proname in ('record_membego_redemption','record_membego_reversal'))
        then 'OK' else 'FALTA: la migración 20260912130000 no llegó' end
+
+union all
+select 'Rentabilidad no resta dos veces lo anulado',
+  case when exists (select 1 from pg_proc
+                     where proname = 'profit_report' and prosrc ilike '%credits_invoice_id%')
+       then 'OK' else 'FALTA: la migración 20261229120000 no llegó' end
+
+union all
+select 'Un solo día del negocio (nómina, comisiones, vencimientos)',
+  case when to_regprocedure('app.hoy_del_negocio(uuid)') is null
+         then 'FALTA: la migración 20261229130000 no llegó'
+       when exists (select 1 from information_schema.columns
+                     where table_schema = 'public' and table_name = 'commissions'
+                       and column_name = 'earned_on' and column_default ilike '%hoy_del_negocio%')
+         then 'OK'
+       else 'A MEDIAS: la función existe pero la comisión sigue tomando la fecha del servidor' end
 
 union all
 select 'Servicios que puede pagar una membresía',

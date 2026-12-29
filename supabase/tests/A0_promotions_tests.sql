@@ -120,7 +120,7 @@ set role authenticated;
 do $$
 begin
   perform public.upsert_promotion('VENCIDA', 'Ya pasó', 'porcentaje', 'total', null, 5000,
-    null, null, null, current_date - 30, current_date - 1);
+    null, null, null, test.hoy() - 30, test.hoy() - 1);
 end $$;
 select test.check('una promoción vencida se rechaza con su motivo',
   (public.validate_promotion('VENCIDA', 100000,
@@ -128,7 +128,7 @@ select test.check('una promoción vencida se rechaza con su motivo',
 
 -- Solo un día de la semana que NO es hoy.
 do $$
-declare v_otro smallint := ((extract(dow from current_date)::int + 3) % 7)::smallint;
+declare v_otro smallint := ((extract(dow from test.hoy())::int + 3) % 7)::smallint;
 begin
   perform public.upsert_promotion('OTRODIA', 'Otro día', 'porcentaje', 'total', null, 2000,
     null, null, null, null, null, array[v_otro]);

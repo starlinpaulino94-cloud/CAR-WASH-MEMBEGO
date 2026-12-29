@@ -211,3 +211,50 @@ export function describirRango(sel: SeleccionFecha, hoy: Date = new Date()): str
   }
   return `${DMA(r.desde)} – ${DMA(r.hasta)}`;
 }
+
+/** Cuánto va por delante de UTC una zona en un instante dado, en milisegundos. */
+function desfaseDeZona(instante: Date, zona: string): number {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: zona, hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  }).formatToParts(instante);
+  const n = (tipo: string) => Number(partes.find(p => p.type === tipo)?.value ?? 0);
+  const comoUtc = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+  return comoUtc - Math.floor(instante.getTime() / 1000) * 1000;
+}
+
+/** El instante en que empieza un día del calendario (YYYY-MM-DD) en una zona. */
+function inicioDelDiaEnZona(ymd: string, zona: string): Date {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const medianocheUtc = Date.UTC(y, m - 1, d);
+  // Dos pasadas: el desfase se mide en el instante supuesto y se corrige una
+  // vez, por si ese día la zona cambia de hora.
+  let instante = medianocheUtc - desfaseDeZona(new Date(medianocheUtc), zona);
+  instante = medianocheUtc - desfaseDeZona(new Date(instante), zona);
+  return new Date(instante);
+}
+
+/**
+ * Un rango de DÍAS convertido en los dos instantes que lo delimitan en la zona
+ * del negocio: el primero del día `desde` y el último del día `hasta`.
+ *
+ * Es para filtrar una columna de fecha y hora. Mandar «2026-12-28T00:00:00» sin
+ * zona deja que el servidor (UTC) decida qué medianoche es: la venta de las
+ * 9 p. m. caía en el listado del día siguiente mientras los totales, que sí
+ * cortan con la zona de la empresa, la contaban en su día.
+ */
+export function limitesDelRango(
+  rango: RangoFechas,
+  zona: string | null | undefined
+): { desdeIso: string; hastaIso: string } {
+  const z = zona && zona.trim() ? zona : 'America/Santo_Domingo';
+  const [y, m, d] = rango.hasta.split('-').map(Number);
+  const siguiente = new Date(Date.UTC(y, m - 1, d + 1));
+  const diaSiguiente =
+    `${siguiente.getUTCFullYear()}-${pad(siguiente.getUTCMonth() + 1)}-${pad(siguiente.getUTCDate())}`;
+  return {
+    desdeIso: inicioDelDiaEnZona(rango.desde, z).toISOString(),
+    hastaIso: new Date(inicioDelDiaEnZona(diaSiguiente, z).getTime() - 1).toISOString()
+  };
+}

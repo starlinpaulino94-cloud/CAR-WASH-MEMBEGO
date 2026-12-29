@@ -37,7 +37,7 @@ set role authenticated;
 do $$
 declare v jsonb;
 begin
-  v := public.sales_report(current_date, current_date, '{}'::jsonb) -> 'por_cajero';
+  v := public.sales_report(test.hoy(), test.hoy(), '{}'::jsonb) -> 'por_cajero';
   perform test.set_var('nv_duenno_antes', coalesce((
     select r ->> 'sales_cents' from jsonb_array_elements(v) r
     where r ->> 'profile_id' = test.var('u_owner_a')), '0'));
@@ -101,7 +101,7 @@ end $$;
 do $$
 declare v jsonb; v_ahora bigint;
 begin
-  v := public.sales_report(current_date, current_date, '{}'::jsonb) -> 'por_cajero';
+  v := public.sales_report(test.hoy(), test.hoy(), '{}'::jsonb) -> 'por_cajero';
   v_ahora := coalesce((select (r ->> 'sales_cents')::bigint from jsonb_array_elements(v) r
                        where r ->> 'profile_id' = test.var('u_owner_a')), 0);
 
@@ -117,7 +117,7 @@ begin
   select coalesce(array_agg(r ->> 'invoice_number'), '{}')
     into v_nums
     from jsonb_array_elements(
-      public.sales_report_invoices(current_date, current_date,
+      public.sales_report_invoices(test.hoy(), test.hoy(),
         jsonb_build_object('status','todas'), 0, 200) -> 'rows') r;
 
   perform test.check('la nota no aparece en el listado de facturas del informe',
