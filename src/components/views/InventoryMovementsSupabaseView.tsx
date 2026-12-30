@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { formatCents } from '../../lib/money';
 import {
-  fetchKardexPage, FiltrosKardex, MovimientoKardex
+  fetchKardexPage, fetchKardexCompleto, FiltrosKardex, MovimientoKardex
 } from '../../data/reportsRepository';
 import { ViewHeader, ErrorState, SearchBox, Pagination, ReadOnlyNotice, FilterChips } from '../common/DataViewShell';
 import { TablaDatos } from '../common/TablaDatos';
@@ -15,6 +15,7 @@ import { etiquetaMovimiento } from '../../lib/etiquetas';
 import { toCsv, downloadCsv, stampedName } from '../../lib/csv';
 import { ReporteImprimible, imprimirReporte } from '../common/ReporteImprimible';
 import { useUltimaPeticion, usePagina } from '../../hooks/useUltimaPeticion';
+import type { Completo } from '../../lib/paginas';
 
 const PAGE_SIZE = 25;
 
@@ -68,7 +69,7 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
    * de 400 movimientos no es un reporte, es un recorte. Al pulsar Imprimir se
    * traen todas las del filtro y se imprime eso.
    */
-  const [paraImprimir, setParaImprimir] = useState<MovimientoKardex[] | null>(null);
+  const [paraImprimir, setParaImprimir] = useState<Completo<MovimientoKardex> | null>(null);
   const [preparando, setPreparando] = useState(false);
 
   const { desde, hasta } = rangoDeFechas(sel);
@@ -96,32 +97,34 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
   // Las filas preparadas para el papel son del filtro anterior: fuera.
   useEffect(() => { pedirTurnoDelPapel(); setParaImprimir(null); }, [filtros, pedirTurnoDelPapel]);
 
-  /** Todo lo que cae dentro del filtro, no solo la página visible. */
-  const traerTodasLasFiltradas = useCallback(async (): Promise<MovimientoKardex[]> => {
-    const todas: MovimientoKardex[] = [];
-    for (let p = 0; p < 40; p++) {
-      const r = await fetchKardexPage(filtros, p, 500);
-      todas.push(...r.rows);
-      if (r.rows.length < 500) break;
-    }
-    return todas;
-  }, [filtros]);
+  /** Lo que se dice en el papel y en el CSV cuando no están todos. */
+  const avisoIncompleto = (r: Completo<MovimientoKardex>) =>
+    `INCOMPLETO: aquí hay ${r.rows.length} de ${r.total} movimientos. Acote las fechas y vuelva a sacarlo.`;
 
   const exportar = async () => {
-    const todas = await traerTodasLasFiltradas();
-    downloadCsv(stampedName('kardex'), toCsv<MovimientoKardex>([
-      { header: 'fecha', value: m => new Date(m.created_at).toLocaleString('es-DO') },
-      { header: 'producto', value: m => m.product_name },
-      { header: 'codigo', value: m => m.product_code },
-      { header: 'tipo', value: m => etiquetaMovimiento(m.kind) },
-      { header: 'cambio', value: m => String(m.qty_change) },
-      { header: 'antes', value: m => String(m.qty_before) },
-      { header: 'despues', value: m => String(m.qty_after) },
-      { header: 'valor', value: m => (m.valor_cents / 100).toFixed(2) },
-      { header: 'documento', value: m => m.doc_ref ?? '' },
-      { header: 'responsable', value: m => m.responsable ?? '' },
-      { header: 'motivo', value: m => m.reason ?? '' }
-    ], todas));
+    setError(null);
+    try {
+      const r = await fetchKardexCompleto(filtros);
+      // La fila `null` es el aviso, arriba del todo para que no pase de largo.
+      const filas: (MovimientoKardex | null)[] = r.incompleto ? [null, ...r.rows] : r.rows;
+      const col = (header: string, value: (m: MovimientoKardex) => string) =>
+        ({ header, value: (m: MovimientoKardex | null) => (m ? value(m) : '') });
+      downloadCsv(stampedName('kardex'), toCsv<MovimientoKardex | null>([
+        { header: 'fecha', value: m => (m ? new Date(m.created_at).toLocaleString('es-DO') : avisoIncompleto(r)) },
+        col('producto', m => m.product_name),
+        col('codigo', m => m.product_code),
+        col('tipo', m => etiquetaMovimiento(m.kind)),
+        col('cambio', m => String(m.qty_change)),
+        col('antes', m => String(m.qty_before)),
+        col('despues', m => String(m.qty_after)),
+        col('valor', m => (m.valor_cents / 100).toFixed(2)),
+        col('documento', m => m.doc_ref ?? ''),
+        col('responsable', m => m.responsable ?? ''),
+        col('motivo', m => m.reason ?? '')
+      ], filas));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo exportar el kardex');
+    }
   };
 
   /**
@@ -137,7 +140,7 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
     const vigente = pedirTurnoDelPapel();
     setPreparando(true); setError(null);
     try {
-      const todas = await traerTodasLasFiltradas();
+      const todas = await fetchKardexCompleto(filtros);
       // Si el filtro cambió mientras se traían, ya no es lo que dice la cabecera.
       if (vigente()) setParaImprimir(todas);
     } catch (err) {
@@ -154,7 +157,7 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
 
   /** Lo que resume el papel: cuánto entró, cuánto salió y qué valor movió. */
   const resumen = useMemo(() => {
-    const filas = paraImprimir ?? [];
+    const filas = paraImprimir?.rows ?? [];
     let entradas = 0, salidas = 0, valor = 0;
     for (const m of filas) {
       if (m.qty_change > 0) entradas += m.qty_change; else salidas += -m.qty_change;
@@ -250,10 +253,14 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
           filtros={[
             `Clase: ${TIPOS.find(t => t.id === tipo)?.label ?? 'Todos'}`,
             ...(busqueda ? [`Producto: ${busqueda}`] : []),
-            `Movimientos: ${resumen.filas}`
+            `Movimientos: ${resumen.filas}${paraImprimir.incompleto ? ` de ${paraImprimir.total}` : ''}`
           ]}
           generadoPor={profile?.full_name}
         >
+          {/* Antes de las cifras: si faltan filas, las sumas tampoco son del periodo. */}
+          {paraImprimir.incompleto && (
+            <p className="pr-nota"><strong>{avisoIncompleto(paraImprimir)}</strong> Las sumas son solo de las líneas que aparecen.</p>
+          )}
           <div className="pr-kpis">
             <div>
               <div className="pr-kpi-label">Entradas</div>
@@ -278,7 +285,7 @@ export const InventoryMovementsSupabaseView: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {paraImprimir.map(m => (
+              {paraImprimir.rows.map(m => (
                 <tr key={m.id}>
                   <td>{new Date(m.created_at).toLocaleString('es-DO', {
                     day: '2-digit', month: '2-digit', year: '2-digit',

@@ -1,6 +1,7 @@
 import { requireSupabase } from '../lib/supabase';
 import { fallaDatos } from './errorDatos';
 import { FiltrosReporte, limpiarFiltros } from '../lib/filtrosReporte';
+import { juntarPaginas, type Completo } from '../lib/paginas';
 
 export type { FiltrosReporte };
 export { limpiarFiltros };
@@ -326,6 +327,11 @@ export async function fetchKardexPage(
   });
   if (error) throw fallaDatos(error);
   return data as unknown as { total: number; rows: MovimientoKardex[]; page: number; size: number };
+}
+
+/** Todo lo que cae dentro del filtro, para el CSV y el papel. */
+export function fetchKardexCompleto(filtros: FiltrosKardex): Promise<Completo<MovimientoKardex>> {
+  return juntarPaginas(p => fetchKardexPage(filtros, p, 200), m => m.id);
 }
 
 export interface ResumenCompras {
