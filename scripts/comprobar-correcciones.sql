@@ -11,7 +11,7 @@
 -- conoce la variable que arregló el filtro «Activas», y si las funciones del
 -- canje son `security definer` —lo único que permite al cajero anotarlo—.
 --
--- Solo lee. Pegar en Supabase → SQL Editor. Las siete filas deben decir «OK».
+-- Solo lee. Pegar en Supabase → SQL Editor. Las ocho filas deben decir «OK».
 -- ════════════════════════════════════════════════════════════════════
 select
   'Órdenes, Kardex, Calidad y Caja' as que_se_arregla,
@@ -59,6 +59,12 @@ select 'Ventas por forma de pago cuadra con las ventas',
                and pronamespace = 'public'::regnamespace) like '%invoice_payments%'
          then 'OK'
        else 'A MEDIAS: la tabla existe pero la venta o el reporte siguen sin usarla' end
+
+union all
+select 'El Kardex no repite movimientos al pasar de página',
+  case when exists (select 1 from pg_proc
+                     where proname = 'kardex_page' and prosrc ilike '%k.created_at desc, k.id desc%')
+       then 'OK' else 'FALTA: la migración 20261230120000 no llegó' end
 
 union all
 select 'Servicios que puede pagar una membresía',
